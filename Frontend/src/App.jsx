@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { Dashboard, Transactions, Budgets, Jars } from './pages'
 import QuickAdd from './QuickAdd'
+import AuthPage from './AuthPage'
 
 const links = [
   ['/', '📊 Tổng quan'],
@@ -200,6 +201,13 @@ function readPreferences() {
 
 export default function App() {
   const [open, setOpen] = useState(false)
+  const [authenticatedUser, setAuthenticatedUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('fintrack_authenticated_user') || 'null')
+    } catch {
+      return null
+    }
+  })
   const [showPersonalize, setShowPersonalize] = useState(false)
   const [preferences, setPreferences] = useState(readPreferences)
   const [uploadError, setUploadError] = useState('')
@@ -415,6 +423,20 @@ export default function App() {
     }))
   }
 
+  const handleAuthenticated = (user) => {
+    localStorage.setItem('fintrack_authenticated_user', JSON.stringify(user))
+    setAuthenticatedUser(user)
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem('fintrack_authenticated_user')
+    setAuthenticatedUser(null)
+  }
+
+  if (!authenticatedUser) {
+    return <AuthPage onAuthenticated={handleAuthenticated} />
+  }
+
   const activeOptionsEffect = effectOptionsMenu?.id === 'custom'
     ? { id: 'custom', name: preferences.effectName || 'Hiệu ứng của tôi' }
     : effectOptions.find((option) => option.id === effectOptionsMenu?.id)
@@ -473,6 +495,18 @@ export default function App() {
           >
             {isDark ? '☀️' : '🌙'}
           </button>
+          <div className="hidden items-center gap-2 sm:flex">
+            <span className="max-w-28 truncate text-xs font-bold text-gray-500 dark:text-gray-300">
+              {authenticatedUser.fullName || authenticatedUser.username}
+            </span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-alert hover:bg-alert/10 dark:border-gray-700"
+            >
+              Đăng xuất
+            </button>
+          </div>
         </div>
       </header>
 
