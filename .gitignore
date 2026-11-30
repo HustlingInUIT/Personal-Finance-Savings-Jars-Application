@@ -1,13 +1,29 @@
 # Local database credentials and environment files
 Backend/src/main/resources/application.properties
+Backend/src/main/resources/application-*.properties
 **/.env
 **/.env.*
 !**/.env.example
+
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*credential*
+**/*secret*
 
 # Generated frontend and backend files
 Frontend/node_modules/
 Frontend/dist/
 Backend/target/
+**/build/
+
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.bak
 
 # Local feature planning/spec documents
 /SMART_SPENDING_SUMMARY_SPEC.md
