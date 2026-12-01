@@ -397,19 +397,23 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       {/* Overview Metric Cards */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Card className="p-4 text-center">
+          <div className="text-xs font-semibold text-gray-400 uppercase">Tổng tiền</div>
+          <div className="text-sm sm:text-lg font-bold text-ink mt-1">
+            {vnd(summary.totalMoney ?? (Number(summary.monthlyIncome || summary.totalIncome || 0) + Number(summary.savingsJarTotal || 0)))}
+          </div>
+        </Card>
         <Card className="p-4 text-center">
           <div className="text-xs font-semibold text-gray-400 uppercase">Thu nhập tháng</div>
-          <div className="text-sm sm:text-lg font-bold text-sage mt-1">+{vnd(summary.totalIncome)}</div>
+          <div className="text-sm sm:text-lg font-bold text-sage mt-1">
+            +{vnd(summary.monthlyIncome ?? summary.totalIncome ?? 0)}
+          </div>
         </Card>
         <Card className="p-4 text-center">
-          <div className="text-xs font-semibold text-gray-400 uppercase">Chi tiêu năm {selectedYear}</div>
-          <div className="text-sm sm:text-lg font-bold text-alert mt-1">-{vnd(currentYearData.totalYear)}</div>
-        </Card>
-        <Card className="p-4 text-center">
-          <div className="text-xs font-semibold text-gray-400 uppercase">Thặng dư</div>
-          <div className={`text-sm sm:text-lg font-bold mt-1 ${summary.netSavings >= 0 ? 'text-ink' : 'text-alert'}`}>
-            {vnd(summary.netSavings)}
+          <div className="text-xs font-semibold text-gray-400 uppercase">Hũ tiết kiệm</div>
+          <div className="text-sm sm:text-lg font-bold text-amber mt-1">
+            {vnd(summary.savingsJarTotal || 0)}
           </div>
         </Card>
       </div>

@@ -62,10 +62,40 @@ public class FinanceController {
         if (!userId.equals(jar.getUserId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền sửa hũ này.");
         }
-        double amount = body.getOrDefault("amount", 0.0);
-        double next = jar.getCurrentAmount() + amount;
-        if (next < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số dư hũ không đủ.");
-        jar.setCurrentAmount(next);
+
+        Double requestedAmount = body.get("amount");
+        if (requestedAmount == null || !Double.isFinite(requestedAmount) || requestedAmount == 0.0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số tiền không hợp lệ.");
+        }
+
+        double amount = requestedAmount;
+        double jarBalance = jar.getCurrentAmount() == null ? 0.0 : jar.getCurrentAmount();
+        String month = YearMonth.now().toString();
+        MonthlyIncome income = incomeRepository.findByUserIdAndMonth(userId, month).orElseGet(() -> {
+            MonthlyIncome created = new MonthlyIncome();
+            created.setUserId(userId);
+            created.setMonth(month);
+            created.setAmount(0.0);
+            return created;
+        });
+        double availableIncome = income.getAmount() == null ? 0.0 : income.getAmount();
+
+        if (amount > 0) {
+            if (amount > availableIncome) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số tiền nạp vượt quá thu nhập khả dụng của tháng.");
+            }
+            income.setAmount(availableIncome - amount);
+            jar.setCurrentAmount(jarBalance + amount);
+        } else {
+            double withdrawal = Math.abs(amount);
+            if (withdrawal > jarBalance) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số dư hũ không đủ.");
+            }
+            jar.setCurrentAmount(jarBalance - withdrawal);
+            income.setAmount(availableIncome + withdrawal);
+        }
+
+        incomeRepository.save(income);
         return jarRepository.save(jar);
     }
 

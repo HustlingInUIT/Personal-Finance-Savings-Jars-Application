@@ -241,7 +241,8 @@ export const getDashboard = async () => {
         }
       })
 
-      const totalIncome = Number(monthlyIncome?.amount || 0)
+      const monthlyIncomeAmount = Number(monthlyIncome?.amount || 0)
+      const savingsJarTotal = jars.reduce((total, jar) => total + Number(jar.currentAmount || 0), 0)
       const normalizedBudgets = budgets.map((budget) => {
         const category = categories.find((item) => item.id === budget.categoryId)
         const spent = expenseTransactions
@@ -263,8 +264,11 @@ export const getDashboard = async () => {
 
       return {
         summary: {
-          totalIncome,
-          netSavings: totalIncome - (structuredYears[0]?.totalYear || 0)
+          totalMoney: monthlyIncomeAmount + savingsJarTotal,
+          monthlyIncome: monthlyIncomeAmount,
+          savingsJarTotal,
+          totalIncome: monthlyIncomeAmount,
+          netSavings: monthlyIncomeAmount - (structuredYears[0]?.totalYear || 0)
         },
         budgets: normalizedBudgets,
         jars: jars.map((jar) => ({
@@ -305,10 +309,16 @@ export const getDashboard = async () => {
     percentage: totalToday > 0 ? Math.round((item.amount / totalToday) * 100) : 0
   }))
 
+  const fallbackMonthlyIncome = Number(db.monthlyIncome || 0)
+  const fallbackJarTotal = (db.jars || []).reduce((total, jar) => total + Number(jar.current_amount || 0), 0)
+
   return wait({
     summary: {
-      totalIncome: db.monthlyIncome || 0,
-      netSavings: (db.monthlyIncome || 0)
+      totalMoney: fallbackMonthlyIncome + fallbackJarTotal,
+      monthlyIncome: fallbackMonthlyIncome,
+      savingsJarTotal: fallbackJarTotal,
+      totalIncome: fallbackMonthlyIncome,
+      netSavings: fallbackMonthlyIncome
     },
     budgets: (db.budgets || []).map((budget) => {
       const category = db.categories.find((item) => item.id === budget.category_id)
