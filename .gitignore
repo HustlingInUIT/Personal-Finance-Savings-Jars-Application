@@ -1,39 +1,69 @@
-# Local database credentials and environment files
 Backend/src/main/resources/application.properties
 Backend/src/main/resources/application-*.properties
+!Backend/src/main/resources/application.example.properties
 **/.env
 **/.env.*
 !**/.env.example
+**/*.properties.local
 
+**/*credential*
+**/*credentials*
+**/*secret*
+**/*password*
 **/*.pem
 **/*.key
 **/*.p12
 **/*.pfx
 **/*.jks
 **/*.keystore
-**/*credential*
-**/*secret*
+**/secrets/
 
-# Generated frontend and backend files
+**/.azure/
+**/.aws/
+**/.docker/
+**/.npmrc
+**/.yarnrc
+**/.netrc
+**/*.token
+**/*.auth
+
 Frontend/node_modules/
 Frontend/dist/
+Frontend/coverage/
+Frontend/.vite/
+Frontend/npm-debug.log*
+Frontend/yarn-debug.log*
+Frontend/yarn-error.log*
 Backend/target/
 **/build/
+**/bin/
+**/obj/
 
 **/*.db
 **/*.sqlite
 **/*.sqlite3
+**/*.mdb
+**/*.ldf
+**/*.mdf
 **/*.bak
+**/*.backup
 
-# Local feature planning/spec documents
 /SMART_SPENDING_SUMMARY_SPEC.md
 
-# Machine-specific IDE files
 **/.idea/
 **/.vscode/
+**/.vs/
 *.iml
+*.suo
+*.user
+*.sln.docstates
 
-# OS and diagnostic files
 .DS_Store
 Thumbs.db
+Desktop.ini
 *.log
+*.pid
+*.seed
+*.tmp
+*.temp
+hs_err_pid*
