@@ -2,6 +2,7 @@ package com.finance.backend.controller;
 
 import com.finance.backend.entity.UserAccount;
 import com.finance.backend.repository.UserAccountRepository;
+import com.finance.backend.security.JwtService;
 import com.finance.backend.security.PasswordSecurity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +11,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.finance.backend.entity.Category;
+import com.finance.backend.repository.CategoryRepository;
+
 import java.time.LocalDate;
 import java.util.Map;
 
@@ -17,9 +21,13 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final UserAccountRepository repository;
+    private final JwtService jwtService;
+    private final CategoryRepository categoryRepository;
 
-    public AuthController(UserAccountRepository repository) {
+    public AuthController(UserAccountRepository repository, CategoryRepository categoryRepository, JwtService jwtService) {
         this.repository = repository;
+        this.categoryRepository = categoryRepository;
+        this.jwtService = jwtService;
     }
 
     public record RegisterRequest(String username, String password, String fullName, LocalDate birthDate,
@@ -58,10 +66,25 @@ public class AuthController {
         user.setPincodeHash(PasswordSecurity.hash(request.pincode()));
         repository.save(user);
 
+        // Initialize default categories for the new user
+        initializeUserCategories(user);
+
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "message", "Đăng ký thành công.",
+                "id", user.getId(),
                 "username", user.getUsername(),
                 "fullName", user.getFullName()
+        ));
+    }
+
+    private void initializeUserCategories(UserAccount user) {
+        categoryRepository.saveAll(java.util.List.of(
+                new Category(null, "Ăn uống", "🍜", "expense", user.getId()),
+                new Category(null, "Đi lại", "🛵", "expense", user.getId()),
+                new Category(null, "Mua sắm", "🛍️", "expense", user.getId()),
+                new Category(null, "Giải trí", "🎮", "expense", user.getId()),
+                new Category(null, "Lương", "💼", "income", user.getId()),
+                new Category(null, "Thưởng / Thêm", "🎁", "income", user.getId())
         ));
     }
 
@@ -77,8 +100,10 @@ public class AuthController {
         UserAccount account = user.get();
         return ResponseEntity.ok(Map.of(
                 "message", "Đăng nhập thành công.",
+                "id", account.getId(),
                 "username", account.getUsername(),
-                "fullName", account.getFullName()
+                "fullName", account.getFullName(),
+                "token", jwtService.createToken(account.getId(), account.getUsername())
         ));
     }
 

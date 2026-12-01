@@ -1,6 +1,31 @@
 // api.js
 import { getSmartSpendingSummary as buildSmartSpendingSummary } from './spendingSummary.js'
 
+const API_URL = 'http://localhost:8080/api'
+
+const getAuthHeaders = () => {
+  try {
+    const account = JSON.parse(localStorage.getItem('fintrack_authenticated_user') || 'null')
+    return {
+      'Content-Type': 'application/json',
+      ...(account?.token ? { Authorization: `Bearer ${account.token}` } : {})
+    }
+  } catch {
+    return { 'Content-Type': 'application/json' }
+  }
+}
+
+const apiFetch = async (path, options = {}) => {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: { ...getAuthHeaders(), ...(options.headers || {}) }
+  })
+  if (response.status === 204) return null
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.message || 'Không thể truy cập dữ liệu tài chính.')
+  return data
+}
+
 const STORAGE_KEY = 'fintrack_local_db_v1'
 const DB_KEY = 'PERSONAL_FINANCE_DB_V1'
 const todayStr = () => new Date().toISOString().slice(0, 10)
@@ -38,35 +63,57 @@ const defaultDb = {
   nid: 100
 }
 
-// Lấy dữ liệu từ LocalStorage
-const loadDb = () => {
-  const raw = localStorage.getItem(DB_KEY)
-  if (!raw) {
-    localStorage.setItem(DB_KEY, JSON.stringify(defaultDb))
-    return defaultDb
-  }
+const getAccountScope = () => {
   try {
-    return JSON.parse(raw)
-  } catch (e) {
-    return defaultDb
+    const account = JSON.parse(localStorage.getItem('fintrack_authenticated_user') || 'null')
+    return account?.id ? `user_${account.id}` : account?.username || 'guest'
+  } catch {
+    return 'guest'
   }
 }
 
-// Lưu dữ liệu vào LocalStorage
+const getDbKey = () => `${DB_KEY}_${getAccountScope()}`
+
+// Lấy dữ liệu tài chính riêng theo tài khoản đăng nhập
+const loadDb = () => {
+  const scopedKey = getDbKey()
+  const raw = localStorage.getItem(scopedKey) || localStorage.getItem(DB_KEY)
+  if (!raw) {
+    const accountDb = structuredClone(defaultDb)
+    localStorage.setItem(scopedKey, JSON.stringify(accountDb))
+    return accountDb
+  }
+  try {
+    return JSON.parse(raw)
+  } catch {
+    const accountDb = structuredClone(defaultDb)
+    localStorage.setItem(scopedKey, JSON.stringify(accountDb))
+    return accountDb
+  }
+}
+
+// Lưu dữ liệu vào LocalStorage theo tài khoản
 const saveDb = (db) => {
-  localStorage.setItem(DB_KEY, JSON.stringify(db))
+  localStorage.setItem(getDbKey(), JSON.stringify(db))
 }
 
 const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 80))
 
-export const getCategories = () => {
-  const db = loadDb()
-  return wait(db.categories)
-}
+export const getCategories = () => apiFetch('/categories')
 
-export const getTransactions = () => {
-  const db = loadDb()
-  return wait([...db.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id))
+export const addCategory = (category) => apiFetch('/categories', {
+  method: 'POST',
+  body: JSON.stringify(category)
+})
+
+export const deleteCategory = (id) => apiFetch(`/categories/${id}`, {
+  method: 'DELETE'
+})
+
+export const getTransactions = async () => {
+  const transactions = await apiFetch('/transactions')
+  return transactions.map((transaction) => ({ ...transaction, category_id: transaction.categoryId }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
 }
 
 export const smartSpendingSummaryQueryKey = (period, selectedDate) => [
@@ -75,211 +122,246 @@ export const smartSpendingSummaryQueryKey = (period, selectedDate) => [
   selectedDate
 ]
 
-export const getSmartSpendingSummary = ({ period = 'month', selectedDate = localTodayStr(), todayDate = localTodayStr() } = {}) => {
+export const getSmartSpendingSummary = async ({ period = 'month', selectedDate = localTodayStr(), todayDate = localTodayStr() } = {}) => {
+  try {
+    if (typeof fetch !== 'undefined') {
+      const [transactions, categories] = await Promise.all([apiFetch('/transactions'), apiFetch('/categories')])
+      return buildSmartSpendingSummary({
+        transactions: transactions.map((transaction) => ({ ...transaction, category_id: transaction.categoryId })),
+        categories,
+        period,
+        selectedDate,
+        todayDate
+      })
+    }
+  } catch {
+    // Fall back to local data in offline/test environments.
+  }
+
   const db = loadDb()
-  return wait(buildSmartSpendingSummary({
+  return buildSmartSpendingSummary({
     transactions: db.transactions,
     categories: db.categories,
     period,
     selectedDate,
     todayDate
-  }))
+  })
 }
 
-export const addTransaction = (t) => {
-  const db = loadDb()
-  const tx = { ...t, id: db.nid++ }
-  db.transactions.push(tx)
+export const addTransaction = (t) => apiFetch('/transactions', {
+  method: 'POST',
+  body: JSON.stringify(t)
+})
 
-  // Phân bổ tự động vào hũ nếu là thu nhập
-  if (t.type === 'income') {
-    db.jars.forEach((j) => {
-      if (j.allocation_percentage > 0) {
-        j.current_amount += Math.round((t.amount * j.allocation_percentage) / 100)
+export const deleteTransaction = (id) => apiFetch(`/transactions/${id}`, {
+  method: 'DELETE'
+})
+
+export const getDashboard = async () => {
+  try {
+    if (typeof fetch !== 'undefined') {
+      const [transactions, categories, budgets, jars, monthlyIncome] = await Promise.all([
+        apiFetch('/transactions'),
+        apiFetch('/categories'),
+        apiFetch('/finance/budgets'),
+        apiFetch('/finance/jars'),
+        apiFetch(`/finance/monthly-income?month=${new Date().toISOString().slice(0, 7)}`)
+      ])
+
+      const normalizedTransactions = transactions.map((transaction) => ({
+        ...transaction,
+        category_id: transaction.categoryId
+      }))
+      const expenseTransactions = normalizedTransactions.filter((transaction) => transaction.type === 'expense')
+      const todayStr = localTodayStr()
+      const todayMap = {}
+      let totalToday = 0
+
+      expenseTransactions.forEach((transaction) => {
+        const category = categories.find((item) => item.id === transaction.category_id)
+        const categoryName = category?.name || 'Khác'
+        const categoryIcon = category?.icon || '💸'
+        if (transaction.date === todayStr) {
+          totalToday += transaction.amount
+          if (!todayMap[categoryName]) todayMap[categoryName] = { name: categoryName, icon: categoryIcon, amount: 0 }
+          todayMap[categoryName].amount += transaction.amount
+        }
+      })
+
+      const yearsMap = {}
+      expenseTransactions.forEach((transaction) => {
+        if (!transaction.date || transaction.date.length < 7) return
+        const yearStr = transaction.date.slice(0, 4)
+        const monthStr = transaction.date.slice(5, 7)
+        if (!yearsMap[yearStr]) {
+          yearsMap[yearStr] = {}
+          for (let index = 1; index <= 12; index += 1) {
+            const monthKey = String(index).padStart(2, '0')
+            yearsMap[yearStr][monthKey] = { monthNumber: index, monthKey, total: 0, categories: {} }
+          }
+        }
+        const category = categories.find((item) => item.id === transaction.category_id)
+        const categoryName = category?.name || 'Khác'
+        const categoryIcon = category?.icon || '💸'
+        const monthData = yearsMap[yearStr][monthStr]
+        if (monthData) {
+          monthData.total += transaction.amount
+          if (!monthData.categories[categoryName]) monthData.categories[categoryName] = { name: categoryName, icon: categoryIcon, amount: 0 }
+          monthData.categories[categoryName].amount += transaction.amount
+        }
+      })
+
+      const currentYearStr = String(new Date().getFullYear())
+      if (!yearsMap[currentYearStr]) {
+        yearsMap[currentYearStr] = {}
+        for (let index = 1; index <= 12; index += 1) {
+          const monthKey = String(index).padStart(2, '0')
+          yearsMap[currentYearStr][monthKey] = { monthNumber: index, monthKey, total: 0, categories: {} }
+        }
       }
-    })
+
+      const spendingToday = Object.values(todayMap).map((item) => ({
+        ...item,
+        percentage: totalToday > 0 ? Math.round((item.amount / totalToday) * 100) : 0
+      }))
+
+      const structuredYears = Object.keys(yearsMap).sort().reverse().map((yearStr) => {
+        const sortedMonths = Object.keys(yearsMap[yearStr]).sort().map((monthKey) => {
+          const monthData = yearsMap[yearStr][monthKey]
+          const formattedCategories = Object.values(monthData.categories).map((item) => ({
+            ...item,
+            percentage: monthData.total > 0 ? Math.round((item.amount / monthData.total) * 100) : 0
+          }))
+          return { ...monthData, categories: formattedCategories }
+        })
+        return {
+          year: yearStr,
+          totalYear: sortedMonths.reduce((total, month) => total + month.total, 0),
+          months: sortedMonths
+        }
+      })
+
+      const totalIncome = Number(monthlyIncome?.amount || 0)
+      const normalizedBudgets = budgets.map((budget) => {
+        const category = categories.find((item) => item.id === budget.categoryId)
+        const spent = expenseTransactions
+          .filter((transaction) => transaction.category_id === budget.categoryId)
+          .reduce((total, transaction) => total + transaction.amount, 0)
+        const percentUsed = budget.limitAmount > 0 ? Math.round((spent / budget.limitAmount) * 100) : 0
+        return {
+          id: budget.id,
+          category_id: budget.categoryId,
+          limit_amount: budget.limitAmount,
+          period_type: budget.periodType,
+          category,
+          spent,
+          percent_used: percentUsed,
+          warning_level: percentUsed >= 100 ? 'exceeded' : percentUsed >= 80 ? 'warning' : 'ok',
+          is_exceeded: spent > budget.limitAmount
+        }
+      })
+
+      return {
+        summary: {
+          totalIncome,
+          netSavings: totalIncome - (structuredYears[0]?.totalYear || 0)
+        },
+        budgets: normalizedBudgets,
+        jars: jars.map((jar) => ({
+          id: jar.id,
+          name: jar.name,
+          target_amount: jar.targetAmount,
+          current_amount: jar.currentAmount,
+          allocation_percentage: jar.allocationPercentage,
+          deadline: jar.deadline
+        })),
+        spendingToday,
+        structuredYears
+      }
+    }
+  } catch {
+    // Fall back to local data when the backend is unavailable.
   }
 
-  saveDb(db)
-  return wait(tx)
-}
-
-export const deleteTransaction = (id) => {
   const db = loadDb()
-  db.transactions = db.transactions.filter((t) => t.id !== id)
-  saveDb(db)
-  return wait(true)
-}
-
-export const getDashboard = () => {
-  const db = loadDb()
-  const todayStr = new Date().toISOString().slice(0, 10) // 'YYYY-MM-DD'
-  const expenseTxs = db.transactions.filter(t => t.type === 'expense')
-
-  // 1. Phân tích hôm nay
+  const todayStr = localTodayStr()
+  const expenseTransactions = db.transactions.filter((transaction) => transaction.type === 'expense')
   const todayMap = {}
   let totalToday = 0
 
-  // 2. Gom nhóm theo Năm -> Tháng (Đảm bảo cấu trúc rõ ràng theo năm)
-  // Cấu trúc: { '2026': { '01': {total: 0, categories: {}}, '02': {...}, ... } }
-  const yearsMap = {}
-
-  expenseTxs.forEach(t => {
-    const cat = db.categories.find(c => c.id === t.category_id)
-    const catName = cat ? cat.name : 'Khác'
-    const catIcon = cat ? cat.icon : '💸'
-
-    // Xử lý hôm nay
-    if (t.date === todayStr) {
-      totalToday += t.amount
-      if (!todayMap[catName]) todayMap[catName] = { name: catName, icon: catIcon, amount: 0 }
-      todayMap[catName].amount += t.amount
-    }
-
-    // Tách lấy năm và tháng từ t.date (giả định định dạng 'YYYY-MM-DD')
-    if (t.date && t.date.length >= 7) {
-      const yearStr = t.date.slice(0, 4)
-      const monthStr = t.date.slice(5, 7)
-
-      if (!yearsMap[yearStr]) {
-        yearsMap[yearStr] = {}
-        for (let i = 1; i <= 12; i++) {
-          const mKey = String(i).padStart(2, '0')
-          yearsMap[yearStr][mKey] = { monthNumber: i, monthKey: mKey, total: 0, categories: {} }
-        }
-      }
-
-      const mData = yearsMap[yearStr][monthStr]
-      if (mData) {
-        mData.total += t.amount
-        if (!mData.categories[catName]) {
-          mData.categories[catName] = { name: catName, icon: catIcon, amount: 0 }
-        }
-        mData.categories[catName].amount += t.amount
-      }
+  expenseTransactions.forEach((transaction) => {
+    const category = db.categories.find((item) => item.id === transaction.category_id)
+    const categoryName = category?.name || 'Khác'
+    const categoryIcon = category?.icon || '💸'
+    if (transaction.date === todayStr) {
+      totalToday += transaction.amount
+      if (!todayMap[categoryName]) todayMap[categoryName] = { name: categoryName, icon: categoryIcon, amount: 0 }
+      todayMap[categoryName].amount += transaction.amount
     }
   })
 
-  // Nếu chưa có dữ liệu năm nào, ít nhất đưa năm hiện tại vào để giao diện không bị trống
-  const currentYearStr = String(new Date().getFullYear())
-    if (!yearsMap[currentYearStr]) {
-    yearsMap[currentYearStr] = {}
-    for (let i = 1; i <= 12; i++) {
-      const mKey = String(i).padStart(2, '0')
-      yearsMap[currentYearStr][mKey] = { monthNumber: i, monthKey: mKey, total: 0, categories: {} }
-    }
-  } 
-
-  // Format dữ liệu trả về cho chuẩn chỉnh
-  const spendingToday = Object.values(todayMap).map(item => ({
+  const spendingToday = Object.values(todayMap).map((item) => ({
     ...item,
     percentage: totalToday > 0 ? Math.round((item.amount / totalToday) * 100) : 0
   }))
 
-  const structuredYears = Object.keys(yearsMap).sort().reverse().map(yearStr => {
-    const monthsObj = yearsMap[yearStr]
-    // Sắp xếp các tháng chuẩn từ 01 -> 12
-    const sortedMonths = Object.keys(monthsObj).sort().map(mKey => {
-      const mData = monthsObj[mKey]
-      const catsFormatted = Object.values(mData.categories).map(c => ({
-        ...c,
-        percentage: mData.total > 0 ? Math.round((c.amount / mData.total) * 100) : 0
-      }))
-      return {
-        ...mData,
-        categories: catsFormatted
-      }
-    })
-
-    // Tính tổng chi tiêu cả năm đó
-    const totalYearExpense = sortedMonths.reduce((sum, m) => sum + m.total, 0)
-
-    return {
-      year: yearStr,
-      totalYear: totalYearExpense,
-      months: sortedMonths
-    }
-  })
-
-  const totalIncome = db.monthlyIncome !== undefined ? db.monthlyIncome : 0
-
   return wait({
     summary: {
-      totalIncome,
-      netSavings: totalIncome - (structuredYears[0]?.totalYear || 0)
+      totalIncome: db.monthlyIncome || 0,
+      netSavings: (db.monthlyIncome || 0)
     },
-    budgets: db.budgets.map(b => {
-      const cat = db.categories.find(c => c.id === b.category_id)
-      const spent = expenseTxs.filter(t => t.category_id === b.category_id).reduce((s, t) => s + t.amount, 0)
-      const pct = Math.round((spent / b.limit_amount) * 100)
-      let warning = 'ok'
-      if (pct >= 100) warning = 'exceeded'
-      else if (pct >= 80) warning = 'warning'
-      return { ...b, category: cat, spent, percent_used: pct, warning_level: warning, is_exceeded: spent > b.limit_amount }
+    budgets: (db.budgets || []).map((budget) => {
+      const category = db.categories.find((item) => item.id === budget.category_id)
+      const spent = expenseTransactions
+        .filter((transaction) => transaction.category_id === budget.category_id)
+        .reduce((total, transaction) => total + transaction.amount, 0)
+      const percentUsed = budget.limit_amount > 0 ? Math.round((spent / budget.limit_amount) * 100) : 0
+      return {
+        ...budget,
+        category,
+        spent,
+        percent_used: percentUsed,
+        warning_level: percentUsed >= 100 ? 'exceeded' : percentUsed >= 80 ? 'warning' : 'ok',
+        is_exceeded: spent > budget.limit_amount
+      }
     }),
-    jars: db.jars,
+    jars: db.jars || [],
     spendingToday,
-    structuredYears
+    structuredYears: []
   })
 }
 
-export const addBudget = (b) => {
-  const db = loadDb()
-  const existingIndex = db.budgets.findIndex(x => x.category_id === b.category_id && x.period_type === b.period_type)
-  if (existingIndex >= 0) {
-    db.budgets[existingIndex].limit_amount = b.limit_amount
-  } else {
-    db.budgets.push({ ...b, id: db.nid++ })
-  }
-  saveDb(db)
-  return wait(true)
-}
+export const addBudget = (budget) => apiFetch('/finance/budgets', {
+  method: 'POST',
+  body: JSON.stringify({
+    categoryId: budget.category_id,
+    limitAmount: budget.limit_amount,
+    periodType: budget.period_type
+  })
+})
 
-export const getJars = () => {
-  const db = loadDb()
-  return wait(db.jars)
-}
+export const getJars = () => apiFetch('/finance/jars')
 
-export const createJar = (j) => {
-  const db = loadDb()
-  db.jars.push({ ...j, id: db.nid++, current_amount: 0 })
-  saveDb(db)
-  return wait(true)
-}
+export const createJar = (jar) => apiFetch('/finance/jars', {
+  method: 'POST',
+  body: JSON.stringify({
+    name: jar.name,
+    targetAmount: jar.target_amount,
+    currentAmount: 0,
+    allocationPercentage: jar.allocation_percentage,
+    deadline: jar.deadline
+  })
+})
 
-export const moveJar = ({ id, amount }) => {
-  const db = loadDb()
-  const j = db.jars.find((x) => x.id === id)
-  if (!j) return Promise.reject(new Error('Hũ không tồn tại'))
-  if (j.current_amount + amount < 0) return Promise.reject(new Error('Số dư hũ không đủ để rút'))
-  j.current_amount += amount
-  saveDb(db)
-  return wait(j)
-}
+export const moveJar = ({ id, amount }) => apiFetch(`/finance/jars/${id}/move`, {
+  method: 'POST',
+  body: JSON.stringify({ amount })
+})
 
-export const addCategory = (cat) => {
-  const db = loadDb()
-  const newCat = { ...cat, id: db.nid++ }
-  db.categories.push(newCat)
-  saveDb(db)
-  return wait(newCat)
-}
-
-export const deleteCategory = (id) => {
-  const db = loadDb()
-  const hasTx = db.transactions.some(t => t.category_id === id)
-  if (hasTx) {
-    return Promise.reject(new Error('Không thể xóa danh mục đang có giao dịch liên quan!'))
-  }
-  db.categories = db.categories.filter(c => c.id !== id)
-  db.budgets = db.budgets.filter(b => b.category_id !== id)
-  saveDb(db)
-  return wait(true)
-}
-
-export const setMonthlyIncome = (amount) => {
-  const db = loadDb()
-  db.monthlyIncome = amount // Lưu vào cấu trúc db
-  saveDb(db)
-  return wait(amount)
-}
+export const setMonthlyIncome = (amount) => apiFetch('/finance/monthly-income', {
+  method: 'PUT',
+  body: JSON.stringify({
+    amount,
+    month: new Date().toISOString().slice(0, 7)
+  })
+})

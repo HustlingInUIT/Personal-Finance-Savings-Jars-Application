@@ -10,4 +10,5 @@ import java.util.List;
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
     // Tìm các giao dịch theo loại (expense / income)
     List<Transaction> findByType(String type);
+    List<Transaction> findByUserId(Long userId);
 }
