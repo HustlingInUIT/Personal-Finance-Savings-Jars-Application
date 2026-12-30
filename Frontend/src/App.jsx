@@ -547,6 +547,7 @@ export default function App() {
                 return next
               })
             }}
+            onAccountDeleted={handleLogout}
           />
         )}
       </div>

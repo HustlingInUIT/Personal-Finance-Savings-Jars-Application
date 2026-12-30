@@ -1,7 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, RotateCcw, Search, SlidersHorizontal, Trash2, TrendingDown, TrendingUp, Scale } from 'lucide-react'
-import { deleteTransaction, getCategories, getTransactions } from '../api'
+import {
+  ArrowDownUp,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  RotateCcw,
+  Scale,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  TrendingDown,
+  TrendingUp
+} from 'lucide-react'
+import { addTransaction, deleteTransaction, getCategories, getTransactions } from '../api'
 import { localDateKey } from '../dateUtils'
 import { useFeedback } from '../Feedback'
 import QuickAdd from '../QuickAdd'
@@ -183,16 +195,45 @@ export default function TransactionsPage() {
   const [typeFilter, setTypeFilter] = useState('all') // 'all' | 'expense' | 'income'
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [monthFilter, setMonthFilter] = useState('')
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [minAmount, setMinAmount] = useState('')
+  const [maxAmount, setMaxAmount] = useState('')
+  const [sortBy, setSortBy] = useState('newest') // 'newest' | 'oldest' | 'amount_desc' | 'amount_asc'
   const [editingTx, setEditingTx] = useState(null)
 
   const todayStr = localDateKey()
   const currentMonth = todayStr.slice(0, 7)
 
-  const del = useMutation({
-    mutationFn: deleteTransaction,
+  const restore = useMutation({
+    mutationFn: addTransaction,
     onSuccess: () => {
       qc.invalidateQueries()
-      toast.success('Đã xóa giao dịch.')
+      toast.success('Đã hoàn tác giao dịch vừa xóa.')
+    },
+    onError: (err) => toast.error(err.message)
+  })
+
+  const del = useMutation({
+    mutationFn: (tx) => deleteTransaction(tx.id),
+    onSuccess: (_res, deletedTx) => {
+      qc.invalidateQueries()
+      toast.success('Đã xóa giao dịch.', {
+        duration: 6500,
+        action: {
+          label: 'Hoàn tác',
+          onClick: () => {
+            restore.mutate({
+              category_id: deletedTx.category_id ?? deletedTx.categoryId,
+              amount: Number(deletedTx.amount),
+              type: deletedTx.type,
+              note: deletedTx.note || '',
+              date: deletedTx.date
+            })
+          }
+        }
+      })
     },
     onError: (err) => toast.error(err.message)
   })
@@ -205,10 +246,18 @@ export default function TransactionsPage() {
 
   const filteredTxs = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    return txs.filter((tx) => {
+    const minVal = minAmount === '' ? null : Number(minAmount)
+    const maxVal = maxAmount === '' ? null : Number(maxAmount)
+
+    const list = txs.filter((tx) => {
       if (typeFilter !== 'all' && tx.type !== typeFilter) return false
       if (categoryFilter !== 'all' && String(tx.category_id) !== String(categoryFilter)) return false
       if (monthFilter && (!tx.date || tx.date.slice(0, 7) !== monthFilter)) return false
+      if (dateFrom && (!tx.date || tx.date < dateFrom)) return false
+      if (dateTo && (!tx.date || tx.date > dateTo)) return false
+      const amt = Number(tx.amount) || 0
+      if (minVal !== null && !Number.isNaN(minVal) && amt < minVal) return false
+      if (maxVal !== null && !Number.isNaN(maxVal) && amt > maxVal) return false
       if (keyword) {
         const catName = (catById.get(tx.category_id)?.name || 'Khác').toLowerCase()
         const noteText = (tx.note || '').toLowerCase()
@@ -216,7 +265,19 @@ export default function TransactionsPage() {
       }
       return true
     })
-  }, [txs, typeFilter, categoryFilter, monthFilter, search, catById])
+
+    const sorted = [...list]
+    if (sortBy === 'oldest') {
+      sorted.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id - b.id)
+    } else if (sortBy === 'amount_desc') {
+      sorted.sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0) || b.id - a.id)
+    } else if (sortBy === 'amount_asc') {
+      sorted.sort((a, b) => (Number(a.amount) || 0) - (Number(b.amount) || 0) || b.id - a.id)
+    } else {
+      sorted.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id)
+    }
+    return sorted
+  }, [txs, typeFilter, categoryFilter, monthFilter, dateFrom, dateTo, minAmount, maxAmount, sortBy, search, catById])
 
   const { expenseItems, incomeItems, totalExpense, totalIncome } = useMemo(() => {
     const expenses = []
@@ -236,14 +297,22 @@ export default function TransactionsPage() {
     return { expenseItems: expenses, incomeItems: incomes, totalExpense: expSum, totalIncome: incSum }
   }, [filteredTxs])
 
+  const hasAdvancedActive =
+    Boolean(dateFrom) || Boolean(dateTo) || minAmount !== '' || maxAmount !== '' || sortBy !== 'newest'
+
   const hasActiveFilters =
-    Boolean(search.trim()) || typeFilter !== 'all' || categoryFilter !== 'all' || Boolean(monthFilter)
+    Boolean(search.trim()) || typeFilter !== 'all' || categoryFilter !== 'all' || Boolean(monthFilter) || hasAdvancedActive
 
   const resetFilters = () => {
     setSearch('')
     setTypeFilter('all')
     setCategoryFilter('all')
     setMonthFilter('')
+    setDateFrom('')
+    setDateTo('')
+    setMinAmount('')
+    setMaxAmount('')
+    setSortBy('newest')
   }
 
   const handleDelete = async (tx, category) => {
@@ -251,11 +320,11 @@ export default function TransactionsPage() {
     const ok = await confirmDialog({
       title: isIncome ? 'Xóa giao dịch thu nhập?' : 'Xóa giao dịch chi tiêu?',
       message: isIncome
-        ? 'Khoản thu này sẽ bị xóa, đồng thời hoàn tác số tiền đã cộng vào thu nhập khả dụng và rút lại phần đã tự trích vào các hũ.'
+        ? 'Khoản thu này sẽ bị xóa, đồng thời hoàn tác số tiền đã cộng vào thu nhập khả dụng và rút lại phần đã tự trích vào các hũ. Bạn vẫn có thể bấm Hoàn tác ngay sau đó.'
         : `Bạn có chắc muốn xóa khoản chi "${tx.note || category?.name || 'Giao dịch'}" (${vnd(tx.amount)})?`,
       confirmLabel: 'Xóa giao dịch'
     })
-    if (ok) del.mutate(tx.id)
+    if (ok) del.mutate(tx)
   }
 
   return (
@@ -357,6 +426,99 @@ export default function TransactionsPage() {
                 className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2.5 text-xs font-semibold text-ink outline-none focus:border-sage"
               />
             </div>
+            <div>
+              <label htmlFor="tx-sort-by" className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase text-gray-400">
+                <ArrowDownUp className="h-3 w-3" /> Sắp xếp
+              </label>
+              <select
+                id="tx-sort-by"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+                className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2.5 text-xs font-semibold text-ink outline-none focus:border-sage"
+              >
+                <option value="newest">Mới nhất trước</option>
+                <option value="oldest">Cũ nhất trước</option>
+                <option value="amount_desc">Số tiền cao → thấp</option>
+                <option value="amount_asc">Số tiền thấp → cao</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((visible) => !visible)}
+              className="flex w-full items-center justify-between rounded-xl bg-mist/70 dark:bg-gray-800/70 px-3 py-2 text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <span>Bộ lọc nâng cao{hasAdvancedActive ? ' •' : ''}</span>
+              {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {showAdvanced && (
+              <div className="space-y-3 rounded-xl border border-gray-100 dark:border-gray-800 bg-mist/30 dark:bg-gray-800/30 p-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="tx-date-from" className="mb-1 block text-[10px] font-bold uppercase text-gray-400">
+                      Từ ngày
+                    </label>
+                    <input
+                      id="tx-date-from"
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => {
+                        setDateFrom(e.target.value)
+                        if (e.target.value) setMonthFilter('')
+                      }}
+                      className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-2 text-[11px] font-semibold text-ink outline-none focus:border-sage"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="tx-date-to" className="mb-1 block text-[10px] font-bold uppercase text-gray-400">
+                      Đến ngày
+                    </label>
+                    <input
+                      id="tx-date-to"
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => {
+                        setDateTo(e.target.value)
+                        if (e.target.value) setMonthFilter('')
+                      }}
+                      className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-2 text-[11px] font-semibold text-ink outline-none focus:border-sage"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="tx-min-amount" className="mb-1 block text-[10px] font-bold uppercase text-gray-400">
+                      Từ (VNĐ)
+                    </label>
+                    <input
+                      id="tx-min-amount"
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={minAmount}
+                      onChange={(e) => setMinAmount(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-2.5 py-2 text-[11px] font-semibold text-ink outline-none focus:border-sage"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="tx-max-amount" className="mb-1 block text-[10px] font-bold uppercase text-gray-400">
+                      Đến (VNĐ)
+                    </label>
+                    <input
+                      id="tx-max-amount"
+                      type="number"
+                      min="0"
+                      placeholder="Không giới hạn"
+                      value={maxAmount}
+                      onChange={(e) => setMaxAmount(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-2.5 py-2 text-[11px] font-semibold text-ink outline-none focus:border-sage"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-400 flex items-center justify-between">

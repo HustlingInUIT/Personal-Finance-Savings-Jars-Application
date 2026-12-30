@@ -364,3 +364,13 @@ export const changePin = (payload) => apiFetch('/auth/me/pin', {
   method: 'PUT',
   body: JSON.stringify(payload)
 })
+
+export const resetUserData = (currentPassword) => apiFetch('/auth/me/reset-data', {
+  method: 'POST',
+  body: JSON.stringify({ currentPassword })
+})
+
+export const deleteAccount = (currentPassword) => apiFetch('/auth/me', {
+  method: 'DELETE',
+  body: JSON.stringify({ currentPassword })
+})

@@ -8,4 +8,5 @@ import java.util.List;
 public interface JarAllocationRepository extends JpaRepository<JarAllocation, Long> {
     List<JarAllocation> findByTransactionId(Long transactionId);
     void deleteByJarId(Long jarId);
+    void deleteByUserId(Long userId);
 }

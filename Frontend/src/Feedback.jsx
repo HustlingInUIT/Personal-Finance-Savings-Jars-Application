@@ -12,12 +12,14 @@ export function FeedbackProvider({ children }) {
     setToasts((current) => current.filter((item) => item.id !== id))
   }, [])
 
-  const pushToast = useCallback((message, tone = 'success') => {
+  const pushToast = useCallback((message, tone = 'success', options = {}) => {
     const id = nextId.current++
-    setToasts((current) => [...current.slice(-3), { id, message, tone }])
+    const action = options?.action || null
+    const duration = options?.duration || (action ? 6000 : 3400)
+    setToasts((current) => [...current.slice(-3), { id, message, tone, action }])
     setTimeout(() => {
       setToasts((current) => current.filter((item) => item.id !== id))
-    }, 3400)
+    }, duration)
   }, [])
 
   const confirmDialog = useCallback((options) => {
@@ -51,9 +53,9 @@ export function FeedbackProvider({ children }) {
 
   const value = {
     toast: {
-      success: (msg) => pushToast(msg, 'success'),
-      error: (msg) => pushToast(msg, 'error'),
-      info: (msg) => pushToast(msg, 'info')
+      success: (msg, options) => pushToast(msg, 'success', options),
+      error: (msg, options) => pushToast(msg, 'error', options),
+      info: (msg, options) => pushToast(msg, 'info', options)
     },
     confirmDialog
   }
@@ -96,6 +98,18 @@ export function FeedbackProvider({ children }) {
                     <p className="min-w-0 flex-1 text-xs sm:text-sm font-semibold leading-snug text-ink dark:text-gray-100">
                       {item.message}
                     </p>
+                    {item.action?.label && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          item.action.onClick?.()
+                          dismissToast(item.id)
+                        }}
+                        className="shrink-0 rounded-lg bg-sage/15 hover:bg-sage/25 px-2.5 py-1 text-xs font-extrabold text-sage transition-colors cursor-pointer"
+                      >
+                        {item.action.label}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => dismissToast(item.id)}

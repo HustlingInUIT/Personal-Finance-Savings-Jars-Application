@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface SavingsJarRepository extends JpaRepository<SavingsJar, Long> {
     List<SavingsJar> findByUserId(Long userId);
+    void deleteByUserId(Long userId);
 }

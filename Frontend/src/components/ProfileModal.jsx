@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { KeyRound, ShieldCheck, UserRound, X } from 'lucide-react'
-import { changePassword, changePin, getProfile, updateProfile } from '../api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, KeyRound, RotateCcw, ShieldCheck, Trash2, UserRound, X } from 'lucide-react'
+import { changePassword, changePin, deleteAccount, getProfile, resetUserData, updateProfile } from '../api'
 import { localDateKey } from '../dateUtils'
 import { useFeedback } from '../Feedback'
 
-export default function ProfileModal({ onClose, onProfileUpdated, onTokenUpdated }) {
-  const { toast } = useFeedback()
+export default function ProfileModal({ onClose, onProfileUpdated, onTokenUpdated, onAccountDeleted }) {
+  const qc = useQueryClient()
+  const { toast, confirmDialog } = useFeedback()
   const [tab, setTab] = useState('profile') // 'profile' | 'security'
 
   const { data: profile, isLoading } = useQuery({
@@ -18,6 +19,8 @@ export default function ProfileModal({ onClose, onProfileUpdated, onTokenUpdated
   const [form, setForm] = useState({ fullName: '', birthDate: '', email: '', phone: '' })
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [pin, setPin] = useState({ currentPassword: '', newPin: '', confirmPin: '' })
+  const [dangerPassword, setDangerPassword] = useState('')
+  const [dangerError, setDangerError] = useState('')
   const [pwdError, setPwdError] = useState('')
   const [pinError, setPinError] = useState('')
 
@@ -69,6 +72,56 @@ export default function ProfileModal({ onClose, onProfileUpdated, onTokenUpdated
     },
     onError: (err) => setPinError(err.message)
   })
+
+  const resetDataM = useMutation({
+    mutationFn: resetUserData,
+    onSuccess: (res) => {
+      qc.invalidateQueries()
+      setDangerPassword('')
+      setDangerError('')
+      toast.success(res?.message || 'Đã đặt lại toàn bộ dữ liệu giao dịch.')
+    },
+    onError: (err) => setDangerError(err.message)
+  })
+
+  const deleteAccM = useMutation({
+    mutationFn: deleteAccount,
+    onSuccess: (res) => {
+      toast.success(res?.message || 'Đã xóa tài khoản.')
+      onAccountDeleted?.()
+    },
+    onError: (err) => setDangerError(err.message)
+  })
+
+  const handleResetData = async () => {
+    setDangerError('')
+    if (!dangerPassword) {
+      setDangerError('Vui lòng nhập mật khẩu hiện tại để xác nhận.')
+      return
+    }
+    const ok = await confirmDialog({
+      title: 'Đặt lại toàn bộ dữ liệu?',
+      message: 'Tất cả giao dịch, ngân sách và hũ tiết kiệm của bạn sẽ bị xóa vĩnh viễn. Danh mục và tài khoản vẫn được giữ nguyên.',
+      confirmLabel: 'Đặt lại dữ liệu',
+      tone: 'danger'
+    })
+    if (ok) resetDataM.mutate(dangerPassword)
+  }
+
+  const handleDeleteAccount = async () => {
+    setDangerError('')
+    if (!dangerPassword) {
+      setDangerError('Vui lòng nhập mật khẩu hiện tại để xác nhận xóa tài khoản.')
+      return
+    }
+    const ok = await confirmDialog({
+      title: 'Xóa vĩnh viễn tài khoản?',
+      message: 'Hành động này không thể hoàn tác. Toàn bộ hồ sơ, danh mục, giao dịch, ngân sách và hũ tiết kiệm sẽ bị xóa hoàn toàn.',
+      confirmLabel: 'Xóa tài khoản',
+      tone: 'danger'
+    })
+    if (ok) deleteAccM.mutate(dangerPassword)
+  }
 
   const handleProfileSubmit = (event) => {
     event.preventDefault()
@@ -334,6 +387,54 @@ export default function ProfileModal({ onClose, onProfileUpdated, onTokenUpdated
                 {pinM.isPending ? 'Đang cập nhật...' : 'Cập nhật mã PIN'}
               </button>
             </form>
+
+            {/* Vùng nguy hiểm: Đặt lại dữ liệu & Xóa tài khoản */}
+            <div className="rounded-xl border border-alert/30 bg-alert/5 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-alert">
+                <AlertTriangle className="h-4 w-4" /> Vùng nguy hiểm
+              </div>
+              <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
+                Nhập mật khẩu hiện tại để xác nhận khi đặt lại toàn bộ dữ liệu giao dịch hoặc xóa vĩnh viễn tài khoản.
+              </p>
+
+              <label className={labelClass}>
+                Mật khẩu xác nhận
+                <input
+                  type="password"
+                  className={inputClass}
+                  value={dangerPassword}
+                  onChange={(e) => {
+                    setDangerPassword(e.target.value)
+                    if (dangerError) setDangerError('')
+                  }}
+                  placeholder="Nhập mật khẩu hiện tại..."
+                  autoComplete="current-password"
+                />
+              </label>
+
+              {dangerError && <p role="alert" className="text-xs font-semibold text-alert">{dangerError}</p>}
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={handleResetData}
+                  disabled={resetDataM.isPending || deleteAccM.isPending}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-alert/40 bg-white dark:bg-gray-900 py-2.5 text-xs font-bold text-alert hover:bg-alert/10 disabled:opacity-40 transition-all cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {resetDataM.isPending ? 'Đang đặt lại...' : 'Đặt lại dữ liệu'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteAccount}
+                  disabled={resetDataM.isPending || deleteAccM.isPending}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-alert hover:opacity-90 py-2.5 text-xs font-bold text-white disabled:opacity-40 transition-all cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {deleteAccM.isPending ? 'Đang xóa...' : 'Xóa tài khoản'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

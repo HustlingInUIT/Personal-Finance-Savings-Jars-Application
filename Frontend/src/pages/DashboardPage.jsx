@@ -13,6 +13,7 @@ import {
 import { getCategories, getDashboard, getTransactions } from '../api'
 import { localDateKey } from '../dateUtils'
 import SpendingAnalytics from '../SpendingAnalytics'
+import AnnualReport from '../components/AnnualReport'
 import TrendChart from '../components/TrendChart'
 import { Bar, Card, colorMap, vnd } from '../components/ui'
 
@@ -328,6 +329,9 @@ export default function DashboardPage() {
 
       {/* Hàng 3: Biểu đồ Thu – Chi 6 tháng gần nhất rộng toàn hàng */}
       <TrendChart transactions={txs} todayStr={todayStr} months={6} />
+
+      {/* Hàng 4: Báo cáo năm */}
+      <AnnualReport transactions={txs} todayStr={todayStr} />
     </div>
   )
 }

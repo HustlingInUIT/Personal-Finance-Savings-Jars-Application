@@ -2,7 +2,12 @@ package com.finance.backend.controller;
 
 import com.finance.backend.entity.Category;
 import com.finance.backend.entity.UserAccount;
+import com.finance.backend.repository.BudgetRepository;
 import com.finance.backend.repository.CategoryRepository;
+import com.finance.backend.repository.JarAllocationRepository;
+import com.finance.backend.repository.MonthlyIncomeRepository;
+import com.finance.backend.repository.SavingsJarRepository;
+import com.finance.backend.repository.TransactionRepository;
 import com.finance.backend.repository.UserAccountRepository;
 import com.finance.backend.security.JwtService;
 import com.finance.backend.security.PasswordSecurity;
@@ -11,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -43,12 +49,29 @@ public class AuthController {
     private final UserAccountRepository repository;
     private final JwtService jwtService;
     private final CategoryRepository categoryRepository;
+    private final TransactionRepository transactionRepository;
+    private final BudgetRepository budgetRepository;
+    private final SavingsJarRepository savingsJarRepository;
+    private final JarAllocationRepository jarAllocationRepository;
+    private final MonthlyIncomeRepository monthlyIncomeRepository;
     private final Clock clock;
 
-    public AuthController(UserAccountRepository repository, CategoryRepository categoryRepository,
-                          JwtService jwtService, Clock clock) {
+    public AuthController(UserAccountRepository repository,
+                          CategoryRepository categoryRepository,
+                          TransactionRepository transactionRepository,
+                          BudgetRepository budgetRepository,
+                          SavingsJarRepository savingsJarRepository,
+                          JarAllocationRepository jarAllocationRepository,
+                          MonthlyIncomeRepository monthlyIncomeRepository,
+                          JwtService jwtService,
+                          Clock clock) {
         this.repository = repository;
         this.categoryRepository = categoryRepository;
+        this.transactionRepository = transactionRepository;
+        this.budgetRepository = budgetRepository;
+        this.savingsJarRepository = savingsJarRepository;
+        this.jarAllocationRepository = jarAllocationRepository;
+        this.monthlyIncomeRepository = monthlyIncomeRepository;
         this.jwtService = jwtService;
         this.clock = clock;
     }
@@ -65,6 +88,8 @@ public class AuthController {
     public record ChangePasswordRequest(String currentPassword, String newPassword) {}
 
     public record ChangePinRequest(String currentPassword, String newPin) {}
+
+    public record PasswordConfirmRequest(String currentPassword) {}
 
     @Transactional
     @PostMapping("/register")
@@ -262,6 +287,52 @@ public class AuthController {
         account.setPincodeHash(PasswordSecurity.hash(body.newPin()));
         repository.save(account);
         return ResponseEntity.ok(Map.of("message", "Đã cập nhật mã PIN khôi phục mới."));
+    }
+
+    @Transactional
+    @PostMapping("/me/reset-data")
+    public ResponseEntity<?> resetUserData(@RequestBody PasswordConfirmRequest body, HttpServletRequest request) {
+        if (body == null || body.currentPassword() == null || body.currentPassword().isEmpty()) {
+            return badRequest("Vui lòng nhập mật khẩu hiện tại để xác nhận.");
+        }
+        UserAccount account = authenticatedUser(request);
+        if (!PasswordSecurity.verify(body.currentPassword(), account.getPasswordHash())) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("message", "Mật khẩu hiện tại không đúng."));
+        }
+
+        Long userId = account.getId();
+        jarAllocationRepository.deleteByUserId(userId);
+        transactionRepository.deleteByUserId(userId);
+        budgetRepository.deleteByUserId(userId);
+        savingsJarRepository.deleteByUserId(userId);
+        monthlyIncomeRepository.deleteByUserId(userId);
+
+        return ResponseEntity.ok(Map.of("message", "Đã đặt lại toàn bộ giao dịch, ngân sách và hũ tiết kiệm."));
+    }
+
+    @Transactional
+    @DeleteMapping("/me")
+    public ResponseEntity<?> deleteAccount(@RequestBody PasswordConfirmRequest body, HttpServletRequest request) {
+        if (body == null || body.currentPassword() == null || body.currentPassword().isEmpty()) {
+            return badRequest("Vui lòng nhập mật khẩu hiện tại để xác nhận xóa tài khoản.");
+        }
+        UserAccount account = authenticatedUser(request);
+        if (!PasswordSecurity.verify(body.currentPassword(), account.getPasswordHash())) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("message", "Mật khẩu hiện tại không đúng."));
+        }
+
+        Long userId = account.getId();
+        jarAllocationRepository.deleteByUserId(userId);
+        transactionRepository.deleteByUserId(userId);
+        budgetRepository.deleteByUserId(userId);
+        savingsJarRepository.deleteByUserId(userId);
+        monthlyIncomeRepository.deleteByUserId(userId);
+        categoryRepository.deleteByUserId(userId);
+        repository.delete(account);
+
+        return ResponseEntity.ok(Map.of("message", "Đã xóa tài khoản và toàn bộ dữ liệu liên quan."));
     }
 
     private String validateProfileFields(String fullName, LocalDate birthDate, String email, String phone) {
