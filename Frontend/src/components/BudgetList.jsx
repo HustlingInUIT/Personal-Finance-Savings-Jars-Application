@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Trash2 } from 'lucide-react'
 import { deleteBudget, updateBudget } from '../api'
 import { useFeedback } from '../Feedback'
 import { Bar, Card, colorMap, vnd } from './ui'
@@ -60,7 +61,7 @@ function BudgetItemCard({ budget }) {
   }
 
   return (
-    <Card className="space-y-2.5">
+    <Card hover className="space-y-2.5">
       <div className="flex justify-between items-center gap-2">
         <span className="font-bold flex items-center gap-2 min-w-0">
           <span className="text-xl shrink-0">{budget.category?.icon || '📌'}</span>
@@ -84,18 +85,18 @@ function BudgetItemCard({ budget }) {
                 onClick={editing ? () => setEditing(false) : openEdit}
                 aria-label="Chỉnh sửa hạn mức"
                 title="Chỉnh sửa hạn mức"
-                className="rounded-lg p-1 text-xs text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
               >
-                ✎
+                <Pencil className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
                 aria-label="Xóa hạn mức"
                 title="Xóa hạn mức"
-                className="rounded-lg p-1 text-xs text-gray-400 hover:bg-alert/10 hover:text-alert transition-colors cursor-pointer"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-alert/10 hover:text-alert transition-colors cursor-pointer"
               >
-                ✕
+                <Trash2 className="h-3.5 w-3.5" />
               </button>
             </>
           )}

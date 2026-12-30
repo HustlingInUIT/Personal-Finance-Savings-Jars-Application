@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ArrowDownToLine, ArrowUpFromLine, CalendarClock, PartyPopper, Pencil, Trash2, Zap } from 'lucide-react'
 import { deleteJar, updateJar } from '../api'
+import { localDateKey } from '../dateUtils'
 import { useFeedback } from '../Feedback'
 import JarMoveModal from '../JarMoveModal'
 import { Bar, Card, vnd } from './ui'
@@ -163,13 +165,30 @@ function JarEditModal({ jar, maxAllocationPct, onClose }) {
   )
 }
 
+function getDeadlineInfo(deadline) {
+  if (!deadline) return null
+  const todayStr = localDateKey()
+  const [ty, tm, td] = todayStr.split('-').map(Number)
+  const [dy, dm, dd] = deadline.split('-').map(Number)
+  if (!dy || !dm || !dd) return { text: `Hạn ${deadline}`, tone: 'muted' }
+  const diffDays = Math.round((new Date(dy, dm - 1, dd) - new Date(ty, tm - 1, td)) / 86400000)
+  if (diffDays > 0) return { text: `Còn ${diffDays} ngày (${deadline})`, tone: diffDays <= 14 ? 'amber' : 'muted' }
+  if (diffDays === 0) return { text: 'Đến hạn hôm nay', tone: 'amber' }
+  return { text: `Quá hạn ${Math.abs(diffDays)} ngày`, tone: 'alert' }
+}
+
 export default function JarCard({ j, otherAllocatedPct = 0 }) {
   const qc = useQueryClient()
   const { toast, confirmDialog } = useFeedback()
   const [moveMode, setMoveMode] = useState(null)
   const [editing, setEditing] = useState(false)
 
-  const pct = j.target_amount > 0 ? Math.round((j.current_amount / j.target_amount) * 100) : 0
+  const currentAmt = Number(j.current_amount) || 0
+  const targetAmt = Number(j.target_amount) || 0
+  const remainingAmt = Math.max(0, targetAmt - currentAmt)
+  const pct = targetAmt > 0 ? Math.round((currentAmt / targetAmt) * 100) : 0
+  const isCompleted = targetAmt > 0 && currentAmt >= targetAmt
+  const deadlineInfo = getDeadlineInfo(j.deadline)
   const maxAllocationPct = Math.max(0, 100 - otherAllocatedPct)
 
   const delM = useMutation({
@@ -200,60 +219,95 @@ export default function JarCard({ j, otherAllocatedPct = 0 }) {
 
   return (
     <>
-      <Card className="flex flex-col justify-between space-y-3">
-        <div className="space-y-2">
+      <Card hover className="flex flex-col justify-between space-y-3">
+        <div className="space-y-2.5">
           <div className="flex justify-between items-start gap-2">
-            <h4 className="font-bold text-ink text-base truncate">{j.name}</h4>
+            <div className="min-w-0">
+              <h4 className="font-bold text-ink text-base truncate">{j.name}</h4>
+              {isCompleted && (
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-sage/15 px-2 py-0.5 text-[10px] font-bold text-sage">
+                  <PartyPopper className="h-3 w-3" /> Đã đạt mục tiêu!
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1 shrink-0">
-              <span className="text-xs font-bold bg-sage/10 text-sage px-2 py-0.5 rounded-lg">{pct}%</span>
+              <span className={`text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-lg ${
+                isCompleted ? 'bg-sage text-white' : 'bg-sage/12 text-sage'
+              }`}>
+                {pct}%
+              </span>
               <button
                 type="button"
                 onClick={() => setEditing(true)}
                 aria-label={`Chỉnh sửa hũ ${j.name}`}
                 title="Chỉnh sửa hũ"
-                className="rounded-lg p-1 text-xs text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
               >
-                ✎
+                <Pencil className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
                 aria-label={`Xóa hũ ${j.name}`}
                 title="Xóa hũ"
-                className="rounded-lg p-1 text-xs text-gray-400 hover:bg-alert/10 hover:text-alert transition-colors cursor-pointer"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-alert/10 hover:text-alert transition-colors cursor-pointer"
               >
-                ✕
+                <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
+
           <Bar pct={pct} cls="bg-sage" />
-          <div className="text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
-            <div>
-              Đã tích lũy: <b className="text-ink">{vnd(j.current_amount)}</b> / {vnd(j.target_amount)}
+
+          <div className="text-xs text-gray-500 dark:text-gray-400 space-y-1 tabular-nums">
+            <div className="flex items-center justify-between gap-2">
+              <span>Đã tích lũy: <b className="text-ink">{vnd(currentAmt)}</b></span>
+              <span className="text-gray-400">/ {vnd(targetAmt)}</span>
             </div>
-            {j.deadline && <div>Hạn hoàn thành: {j.deadline}</div>}
+            {!isCompleted && remainingAmt > 0 && (
+              <div className="text-[11px] text-gray-400">
+                Còn thiếu <b className="text-gray-600 dark:text-gray-300">{vnd(remainingAmt)}</b> để hoàn thành
+              </div>
+            )}
+            {deadlineInfo && (
+              <div
+                className={`flex items-center gap-1 text-[11px] font-medium ${
+                  deadlineInfo.tone === 'alert'
+                    ? 'text-alert'
+                    : deadlineInfo.tone === 'amber'
+                      ? 'text-amber'
+                      : 'text-gray-400'
+                }`}
+              >
+                <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                <span>{deadlineInfo.text}</span>
+              </div>
+            )}
             {j.allocation_percentage > 0 && (
-              <div className="text-sage font-medium">
-                ⚡ Tự động trích {j.allocation_percentage}% khi có thu nhập
+              <div className="flex items-center gap-1 text-sage font-semibold text-[11px]">
+                <Zap className="h-3.5 w-3.5 shrink-0" />
+                <span>Tự động trích {j.allocation_percentage}% khi có thu nhập</span>
               </div>
             )}
           </div>
         </div>
 
-        <div className="flex gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+        <div className="flex gap-2 pt-2.5 border-t border-gray-100 dark:border-gray-800">
           <button
             type="button"
             onClick={() => setMoveMode('deposit')}
-            className="flex-1 py-2 rounded-xl bg-sage hover:bg-sage/90 text-white font-bold text-xs transition-all cursor-pointer"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-sage hover:bg-sage/90 text-white font-bold text-xs transition-all cursor-pointer"
           >
-            + Nạp tiền
+            <ArrowDownToLine className="h-3.5 w-3.5" strokeWidth={2.3} />
+            <span>Nạp tiền</span>
           </button>
           <button
             type="button"
             onClick={() => setMoveMode('withdraw')}
-            className="flex-1 py-2 rounded-xl bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink font-bold text-xs transition-all cursor-pointer"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink font-bold text-xs transition-all cursor-pointer"
           >
-            - Rút tiền
+            <ArrowUpFromLine className="h-3.5 w-3.5" strokeWidth={2.3} />
+            <span>Rút tiền</span>
           </button>
         </div>
       </Card>

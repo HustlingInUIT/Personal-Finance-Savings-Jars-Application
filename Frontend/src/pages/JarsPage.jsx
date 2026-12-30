@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { PiggyBank, Plus, Target } from 'lucide-react'
 import { createJar, getJars } from '../api'
 import { useFeedback } from '../Feedback'
 import JarCard from '../components/JarCard'
@@ -85,9 +86,10 @@ export default function JarsPage() {
               type="button"
               disabled={!f.name.trim() || !Number(f.target_amount) || m.isPending}
               onClick={() => m.mutate({ ...f, target_amount: Number(f.target_amount) })}
-              className="w-full bg-sage text-white rounded-xl py-2.5 font-bold text-sm disabled:opacity-40 hover:bg-sage/90 transition-all shadow-sm cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 bg-sage text-white rounded-xl py-2.5 font-bold text-sm disabled:opacity-40 hover:bg-sage/90 transition-all shadow-sm cursor-pointer"
             >
-              {m.isPending ? 'Đang tạo...' : '+ Tạo hũ ngay'}
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              <span>{m.isPending ? 'Đang tạo...' : 'Tạo hũ ngay'}</span>
             </button>
           </div>
           {m.error && <p role="alert" className="text-alert text-xs font-medium">{m.error.message}</p>}
@@ -98,25 +100,29 @@ export default function JarsPage() {
       <div className="space-y-5 min-w-0">
         {jars.length > 0 && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase text-gray-400">Tổng đã tích lũy</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-amber tabular-nums truncate">
                   {vnd(totalSaved)}
                 </div>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber/15 text-lg" aria-hidden="true">🏺</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber/15 text-amber">
+                <PiggyBank className="h-5 w-5" strokeWidth={2.2} />
+              </span>
             </Card>
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase text-gray-400">Tổng mục tiêu</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-ink tabular-nums truncate">
                   {vnd(totalTarget)}
                 </div>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg" aria-hidden="true">🎯</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-500 dark:text-gray-300">
+                <Target className="h-5 w-5" strokeWidth={2.1} />
+              </span>
             </Card>
-            <Card className="p-4 space-y-2">
+            <Card hover className="p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase text-gray-400">Tiến độ chung</span>
                 <span className="text-sm font-extrabold text-sage tabular-nums">{overallPct}%</span>
@@ -142,8 +148,10 @@ export default function JarsPage() {
             ))}
           </div>
         ) : (
-          <Card className="py-10 text-center space-y-1">
-            <div className="text-3xl" aria-hidden="true">🏺</div>
+          <Card className="py-10 text-center space-y-2">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber/15 text-amber">
+              <PiggyBank className="h-6 w-6" />
+            </span>
             <p className="font-bold text-sm text-ink">Bạn chưa có hũ tiết kiệm nào</p>
             <p className="text-xs text-gray-400">Tạo hũ ở khung bên cạnh để bắt đầu tích lũy cho mục tiêu của bạn.</p>
           </Card>

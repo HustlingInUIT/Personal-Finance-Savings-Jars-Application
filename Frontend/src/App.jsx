@@ -1,6 +1,25 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  LayoutDashboard,
+  LogOut,
+  Maximize2,
+  Moon,
+  Palette,
+  PiggyBank,
+  Plus,
+  ReceiptText,
+  Sun,
+  Wallet,
+  Zap
+} from 'lucide-react'
 import { AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, getDashboard, isTokenExpired } from './api'
 import { Dashboard, Transactions, Budgets, Jars } from './pages'
 import QuickAdd from './QuickAdd'
@@ -8,10 +27,10 @@ import AuthPage from './AuthPage'
 import { BackgroundEffect, PersonalizePanel, usePersonalization } from './Personalize'
 
 const navItems = [
-  { to: '/', icon: '📊', label: 'Tổng quan', shortLabel: 'Tổng quan', subtitle: 'Toàn cảnh tài chính cá nhân của bạn' },
-  { to: '/transactions', icon: '📑', label: 'Giao dịch', shortLabel: 'Giao dịch', subtitle: 'Theo dõi và quản lý thu chi hàng ngày' },
-  { to: '/budgets', icon: '⚡', label: 'Ngân sách', shortLabel: 'Ngân sách', subtitle: 'Thiết lập hạn mức và kiểm soát chi tiêu' },
-  { to: '/jars', icon: '🏺', label: 'Hũ tiết kiệm', shortLabel: 'Hũ tiết kiệm', subtitle: 'Tích lũy cho các mục tiêu quan trọng' }
+  { to: '/', Icon: LayoutDashboard, label: 'Tổng quan', shortLabel: 'Tổng quan', subtitle: 'Toàn cảnh tài chính cá nhân của bạn' },
+  { to: '/transactions', Icon: ArrowLeftRight, label: 'Giao dịch', shortLabel: 'Giao dịch', subtitle: 'Theo dõi và quản lý thu chi hàng ngày' },
+  { to: '/budgets', Icon: Zap, label: 'Ngân sách', shortLabel: 'Ngân sách', subtitle: 'Thiết lập hạn mức và kiểm soát chi tiêu' },
+  { to: '/jars', Icon: PiggyBank, label: 'Hũ tiết kiệm', shortLabel: 'Hũ tiết kiệm', subtitle: 'Tích lũy cho các mục tiêu quan trọng' }
 ]
 
 const WEEKDAYS_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
@@ -28,6 +47,7 @@ function ContentTopBar() {
   const { data } = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
 
   const activeItem = navItems.find((item) => item.to === pathname) || navItems[0]
+  const ActiveIcon = activeItem.Icon
   const budgets = data?.budgets || []
   const exceededCount = budgets.filter((b) => b.warning_level === 'exceeded').length
   const warningCount = budgets.filter((b) => b.warning_level === 'warning').length
@@ -36,8 +56,8 @@ function ContentTopBar() {
   return (
     <div className="hidden lg:flex items-center justify-between gap-4 mb-5 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-5 py-3 shadow-sm transition-colors">
       <div className="flex items-center gap-3 min-w-0">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg" aria-hidden="true">
-          {activeItem.icon}
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage/12 text-sage">
+          <ActiveIcon className="h-5 w-5" strokeWidth={2.2} />
         </span>
         <div className="min-w-0">
           <h2 className="text-base font-extrabold text-ink leading-tight truncate">{activeItem.label}</h2>
@@ -50,12 +70,10 @@ function ContentTopBar() {
           <Link
             to="/budgets"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-opacity hover:opacity-85 ${
-              exceededCount > 0
-                ? 'bg-alert/15 text-alert'
-                : 'bg-amber/15 text-amber'
+              exceededCount > 0 ? 'bg-alert/15 text-alert' : 'bg-amber/15 text-amber'
             }`}
           >
-            <span aria-hidden="true">⚠️</span>
+            <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.2} />
             <span>
               {exceededCount > 0
                 ? `${exceededCount} hạn mức đã vượt`
@@ -65,15 +83,15 @@ function ContentTopBar() {
         ) : budgets.length > 0 ? (
           <Link
             to="/budgets"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sage/10 px-3 py-1.5 text-xs font-bold text-sage hover:opacity-85 transition-opacity"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sage/12 px-3 py-1.5 text-xs font-bold text-sage hover:opacity-85 transition-opacity"
           >
-            <span aria-hidden="true">✓</span>
+            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.2} />
             <span>Ngân sách ổn định</span>
           </Link>
         ) : null}
 
         <div className="inline-flex items-center gap-1.5 rounded-xl bg-mist dark:bg-gray-800 px-3 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
-          <span aria-hidden="true">📅</span>
+          <Calendar className="h-3.5 w-3.5 text-gray-400" strokeWidth={2} />
           <span>{formatTodayVi()}</span>
         </div>
       </div>
@@ -98,7 +116,7 @@ function AccountMenu({
         onClick={() => setOpen((visible) => !visible)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className={`flex items-center gap-2 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-mist/60 dark:bg-gray-800/80 pl-1.5 pr-2.5 py-1.5 text-ink hover:bg-mist dark:hover:bg-gray-800 transition-all cursor-pointer ${
+        className={`flex items-center gap-2.5 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-mist/60 dark:bg-gray-800/80 pl-1.5 pr-2.5 py-1.5 text-ink hover:bg-mist dark:hover:bg-gray-800 transition-all cursor-pointer ${
           fullWidth ? 'w-full' : ''
         }`}
       >
@@ -111,7 +129,11 @@ function AccountMenu({
             {username && <span className="block truncate text-[10px] text-gray-400">@{username}</span>}
           </span>
         )}
-        <span aria-hidden="true" className="text-[10px] text-gray-400">{placement === 'up' ? '▴' : '▾'}</span>
+        {placement === 'up' ? (
+          <ChevronUp className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+        ) : (
+          <ChevronDown className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+        )}
       </button>
 
       {open && (
@@ -135,8 +157,9 @@ function AccountMenu({
               }}
               className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-2">
-                <span aria-hidden="true">🎨</span> Cá nhân hóa giao diện
+              <span className="flex items-center gap-2.5">
+                <Palette className="h-4 w-4 text-gray-400" />
+                Cá nhân hóa giao diện
               </span>
               <span
                 className="h-3.5 w-3.5 rounded-full border border-black/10 dark:border-white/20 shrink-0"
@@ -151,8 +174,8 @@ function AccountMenu({
               onClick={onToggleLayoutWidth}
               className="hidden lg:flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-2">
-                <span aria-hidden="true">↔️</span>
+              <span className="flex items-center gap-2.5">
+                <Maximize2 className="h-4 w-4 text-gray-400" />
                 Độ rộng giao diện
               </span>
               <span className="text-[11px] font-bold text-sage">
@@ -166,8 +189,12 @@ function AccountMenu({
               onClick={() => setIsDark((dark) => !dark)}
               className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-2">
-                <span aria-hidden="true">{isDark ? '☀️' : '🌙'}</span>
+              <span className="flex items-center gap-2.5">
+                {isDark ? (
+                  <Sun className="h-4 w-4 text-amber" />
+                ) : (
+                  <Moon className="h-4 w-4 text-gray-400" />
+                )}
                 {isDark ? 'Giao diện sáng' : 'Giao diện tối'}
               </span>
               <span className="text-[11px] text-gray-400">{isDark ? 'Đang tối' : 'Đang sáng'}</span>
@@ -179,13 +206,28 @@ function AccountMenu({
               type="button"
               role="menuitem"
               onClick={onLogout}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-alert hover:bg-alert/10 transition-colors cursor-pointer"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-alert hover:bg-alert/10 transition-colors cursor-pointer"
             >
-              <span aria-hidden="true">🚪</span> Đăng xuất
+              <LogOut className="h-4 w-4" />
+              Đăng xuất
             </button>
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function AnimatedRoutes() {
+  const { pathname } = useLocation()
+  return (
+    <div key={pathname} className="animate-pageIn">
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/transactions" element={<Transactions />} />
+        <Route path="/budgets" element={<Budgets />} />
+        <Route path="/jars" element={<Jars />} />
+      </Routes>
     </div>
   )
 }
@@ -310,7 +352,9 @@ export default function App() {
         <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-72 xl:w-80 p-4">
           <div className="flex h-full flex-col rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-sm transition-colors">
             <Link to="/" className="flex items-center gap-3 px-2 py-1.5 group">
-              <span className="text-3xl transition-transform group-hover:scale-105">💚</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sage text-white shadow-sm transition-transform group-hover:scale-105">
+                <Wallet className="h-5 w-5" strokeWidth={2.2} />
+              </span>
               <span>
                 <span className="block text-xl font-extrabold leading-tight text-ink tracking-tight">FinTrack</span>
                 <span className="block text-xs font-medium text-gray-400">Quản lý tài chính cá nhân</span>
@@ -322,30 +366,34 @@ export default function App() {
               onClick={() => setOpen(true)}
               className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-sage py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-sage/90 hover:shadow-lg active:scale-95 cursor-pointer"
             >
-              <span className="text-lg leading-none">+</span> Thêm giao dịch
+              <Plus className="h-4.5 w-4.5" strokeWidth={2.6} />
+              <span>Thêm giao dịch</span>
             </button>
 
             <div className="mt-6 mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
               Menu chính
             </div>
             <nav aria-label="Điều hướng chính" className="flex flex-col gap-1.5 text-sm font-semibold">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === '/'}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-4 py-3 transition-all ${
-                      isActive
-                        ? 'bg-ink text-white shadow-sm'
-                        : 'text-gray-500 dark:text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink dark:hover:text-white'
-                    }`
-                  }
-                >
-                  <span className="text-lg leading-none" aria-hidden="true">{item.icon}</span>
-                  <span>{item.label}</span>
-                </NavLink>
-              ))}
+              {navItems.map((item) => {
+                const Icon = item.Icon
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 rounded-xl px-4 py-3 transition-all ${
+                        isActive
+                          ? 'bg-ink text-white shadow-sm'
+                          : 'text-gray-500 dark:text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink dark:hover:text-white'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                )
+              })}
             </nav>
 
             <div className="mt-auto space-y-2.5 pt-4 border-t border-gray-100 dark:border-gray-800">
@@ -355,8 +403,12 @@ export default function App() {
                 aria-label={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
                 className="flex w-full items-center justify-between rounded-xl bg-mist dark:bg-gray-800 px-4 py-2.5 text-xs font-semibold text-ink hover:opacity-80 transition-all cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <span aria-hidden="true">{isDark ? '☀️' : '🌙'}</span>
+                <span className="flex items-center gap-2.5">
+                  {isDark ? (
+                    <Sun className="h-4 w-4 text-amber" strokeWidth={2.2} />
+                  ) : (
+                    <Moon className="h-4 w-4 text-gray-500" strokeWidth={2.1} />
+                  )}
                   {isDark ? 'Giao diện sáng' : 'Giao diện tối'}
                 </span>
               </button>
@@ -368,8 +420,10 @@ export default function App() {
         <div className="lg:pl-72 xl:pl-80">
           {/* ===== Header gọn (chỉ mobile / tablet) ===== */}
           <header className="lg:hidden relative z-30 mx-4 mt-4 sm:mx-6 sm:mt-6 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3 shadow-sm transition-colors">
-            <Link to="/" className="flex items-center gap-2 shrink-0">
-              <span className="text-2xl">💚</span>
+            <Link to="/" className="flex items-center gap-2.5 shrink-0">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sage text-white">
+                <Wallet className="h-4.5 w-4.5" strokeWidth={2.2} />
+              </span>
               <h1 className="text-xl font-extrabold text-ink tracking-tight">FinTrack</h1>
             </Link>
             <div className="flex items-center gap-2">
@@ -377,9 +431,13 @@ export default function App() {
                 type="button"
                 onClick={() => setIsDark(!isDark)}
                 aria-label={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-                className="p-2.5 rounded-xl bg-mist dark:bg-gray-800 text-ink hover:opacity-80 transition-all text-sm cursor-pointer"
+                className="p-2.5 rounded-xl bg-mist dark:bg-gray-800 text-ink hover:opacity-80 transition-all cursor-pointer"
               >
-                {isDark ? '☀️' : '🌙'}
+                {isDark ? (
+                  <Sun className="h-4 w-4 text-amber" />
+                ) : (
+                  <Moon className="h-4 w-4 text-gray-500" />
+                )}
               </button>
               <AccountMenu {...accountMenuProps} placement="down" showName={false} />
             </div>
@@ -391,12 +449,7 @@ export default function App() {
             }`}
           >
             <ContentTopBar />
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/transactions" element={<Transactions />} />
-              <Route path="/budgets" element={<Budgets />} />
-              <Route path="/jars" element={<Jars />} />
-            </Routes>
+            <AnimatedRoutes />
           </main>
         </div>
 
@@ -408,47 +461,53 @@ export default function App() {
           className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200/80 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgb(0_0_0/0.06)]"
         >
           <div className="mx-auto grid max-w-md grid-cols-5 items-center">
-            {navItems.slice(0, 2).map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  `flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition-colors ${
-                    isActive ? 'text-sage' : 'text-gray-400 dark:text-gray-500 hover:text-ink'
-                  }`
-                }
-              >
-                <span className="text-lg leading-tight" aria-hidden="true">{item.icon}</span>
-                <span className="mt-0.5 truncate">{item.shortLabel}</span>
-              </NavLink>
-            ))}
+            {navItems.slice(0, 2).map((item) => {
+              const Icon = item.Icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition-colors ${
+                      isActive ? 'text-sage' : 'text-gray-400 dark:text-gray-500 hover:text-ink'
+                    }`
+                  }
+                >
+                  <Icon className="h-5 w-5" strokeWidth={2} />
+                  <span className="mt-0.5 truncate">{item.shortLabel}</span>
+                </NavLink>
+              )
+            })}
 
             <div className="flex flex-col items-center justify-center">
               <button
                 type="button"
                 onClick={() => setOpen(true)}
                 aria-label="Thêm giao dịch mới"
-                className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-sage text-2xl font-bold text-white shadow-lg ring-4 ring-mist dark:ring-gray-950 active:scale-95 transition-transform cursor-pointer"
+                className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-sage text-white shadow-lg ring-4 ring-mist dark:ring-gray-950 active:scale-95 transition-transform cursor-pointer"
               >
-                +
+                <Plus className="h-6 w-6" strokeWidth={2.6} />
               </button>
             </div>
 
-            {navItems.slice(2).map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition-colors ${
-                    isActive ? 'text-sage' : 'text-gray-400 dark:text-gray-500 hover:text-ink'
-                  }`
-                }
-              >
-                <span className="text-lg leading-tight" aria-hidden="true">{item.icon}</span>
-                <span className="mt-0.5 truncate">{item.shortLabel}</span>
-              </NavLink>
-            ))}
+            {navItems.slice(2).map((item) => {
+              const Icon = item.Icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition-colors ${
+                      isActive ? 'text-sage' : 'text-gray-400 dark:text-gray-500 hover:text-ink'
+                    }`
+                  }
+                >
+                  <Icon className="h-5 w-5" strokeWidth={2} />
+                  <span className="mt-0.5 truncate">{item.shortLabel}</span>
+                </NavLink>
+              )
+            })}
           </div>
         </nav>
 

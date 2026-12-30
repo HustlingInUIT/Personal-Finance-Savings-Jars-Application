@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { BarChart3 } from 'lucide-react'
 import { Card, vnd } from './ui'
 
 const compact = (n) => {
@@ -46,7 +47,8 @@ export default function TrendChart({ transactions = [], todayStr, months = 6 }) 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="flex items-center gap-2 font-bold text-ink dark:text-gray-100">
-            <span aria-hidden="true">📈</span> Thu – Chi {months} tháng gần nhất
+            <BarChart3 className="h-4 w-4 text-sage shrink-0" strokeWidth={2.2} />
+            <span>Thu – Chi {months} tháng gần nhất</span>
           </h3>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             Thu <b className="text-sage">{vnd(totalIncome)}</b> · Chi <b className="text-alert">{vnd(totalExpense)}</b>

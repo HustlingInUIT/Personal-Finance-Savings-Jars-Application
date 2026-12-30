@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Pencil, RotateCcw, Search, SlidersHorizontal, Trash2, TrendingDown, TrendingUp, Scale } from 'lucide-react'
 import { deleteTransaction, getCategories, getTransactions } from '../api'
 import { localDateKey } from '../dateUtils'
 import { useFeedback } from '../Feedback'
@@ -41,7 +42,7 @@ function groupByDate(list) {
 
 function TransactionPanel({
   title,
-  icon,
+  Icon,
   kind,
   items,
   total,
@@ -59,10 +60,12 @@ function TransactionPanel({
     <Card className="!p-0 overflow-hidden flex flex-col">
       {/* Header bảng */}
       <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-mist/40 dark:bg-gray-800/40">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg" aria-hidden="true">{icon}</span>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isIncome ? 'bg-sage/15 text-sage' : 'bg-alert/12 text-alert'}`}>
+            <Icon className="h-4 w-4" strokeWidth={2.3} />
+          </span>
           <h3 className="font-extrabold text-sm sm:text-base text-ink truncate">{title}</h3>
-          <span className="rounded-full bg-mist dark:bg-gray-800 px-2 py-0.5 text-[11px] font-bold text-gray-500 dark:text-gray-300">
+          <span className="rounded-full bg-mist dark:bg-gray-800 px-2 py-0.5 text-[11px] font-bold text-gray-500 dark:text-gray-300 tabular-nums">
             {items.length}
           </span>
         </div>
@@ -124,18 +127,18 @@ function TransactionPanel({
                           aria-label="Chỉnh sửa giao dịch"
                           title="Chỉnh sửa"
                           onClick={() => onEdit(t)}
-                          className="rounded-lg p-1.5 text-xs text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
                         >
-                          ✎
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           aria-label="Xóa giao dịch"
                           title="Xóa"
                           onClick={() => onDelete(t, c)}
-                          className="rounded-lg p-1.5 text-xs text-gray-400 hover:bg-alert/10 hover:text-alert transition-colors cursor-pointer"
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-alert/10 hover:text-alert transition-colors cursor-pointer"
                         >
-                          ✕
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
@@ -146,8 +149,10 @@ function TransactionPanel({
           ))}
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center py-12 px-5 text-center space-y-1.5">
-          <span className="text-2xl opacity-70" aria-hidden="true">{icon}</span>
+        <div className="flex flex-1 flex-col items-center justify-center py-12 px-5 text-center space-y-2">
+          <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${isIncome ? 'bg-sage/10 text-sage' : 'bg-alert/10 text-alert'}`}>
+            <Icon className="h-5 w-5" />
+          </span>
           <p className="text-xs sm:text-sm font-medium text-gray-400">
             {hasActiveFilters
               ? `Không có khoản ${isIncome ? 'thu nhập' : 'chi tiêu'} nào khớp bộ lọc.`
@@ -259,24 +264,23 @@ export default function TransactionsPage() {
       <aside className="space-y-4 min-w-0 xl:sticky xl:top-6">
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
-              <span aria-hidden="true">🔎</span> Bộ lọc giao dịch
+            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-sage" strokeWidth={2.2} />
+              Bộ lọc giao dịch
             </h2>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="rounded-lg bg-alert/10 hover:bg-alert/20 px-2.5 py-1 text-[11px] font-bold text-alert transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-alert/10 hover:bg-alert/20 px-2.5 py-1 text-[11px] font-bold text-alert transition-colors cursor-pointer"
               >
-                ✕ Đặt lại
+                <RotateCcw className="h-3 w-3" /> Đặt lại
               </button>
             )}
           </div>
 
           <div className="relative">
-            <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
-              🔍
-            </span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               type="search"
               placeholder="Tìm ghi chú, danh mục..."
@@ -366,21 +370,25 @@ export default function TransactionsPage() {
       <div className="space-y-5 min-w-0">
         {txs.length > 0 && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-bold uppercase text-gray-400">Tổng thu</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-sage tabular-nums">+{vnd(totalIncome)}</div>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sage/10 text-lg" aria-hidden="true">💰</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sage/12 text-sage">
+                <TrendingUp className="h-5 w-5" strokeWidth={2.2} />
+              </span>
             </Card>
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-bold uppercase text-gray-400">Tổng chi</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-alert tabular-nums">-{vnd(totalExpense)}</div>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-alert/10 text-lg" aria-hidden="true">💸</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-alert/12 text-alert">
+                <TrendingDown className="h-5 w-5" strokeWidth={2.2} />
+              </span>
             </Card>
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-bold uppercase text-gray-400">Chênh lệch</div>
                 <div
@@ -392,7 +400,9 @@ export default function TransactionsPage() {
                   {vnd(Math.abs(totalIncome - totalExpense))}
                 </div>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg" aria-hidden="true">⚖️</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-500 dark:text-gray-300">
+                <Scale className="h-5 w-5" strokeWidth={2.1} />
+              </span>
             </Card>
           </div>
         )}
@@ -404,7 +414,7 @@ export default function TransactionsPage() {
             {typeFilter !== 'income' && (
               <TransactionPanel
                 title="Chi tiêu"
-                icon="💸"
+                Icon={TrendingDown}
                 kind="expense"
                 items={expenseItems}
                 total={totalExpense}
@@ -420,7 +430,7 @@ export default function TransactionsPage() {
             {typeFilter !== 'expense' && (
               <TransactionPanel
                 title="Thu nhập"
-                icon="💰"
+                Icon={TrendingUp}
                 kind="income"
                 items={incomeItems}
                 total={totalIncome}

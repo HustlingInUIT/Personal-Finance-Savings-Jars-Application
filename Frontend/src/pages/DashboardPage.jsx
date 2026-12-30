@@ -1,6 +1,15 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import {
+  Clock,
+  Gem,
+  PiggyBank,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+  Zap
+} from 'lucide-react'
 import { getCategories, getDashboard, getTransactions } from '../api'
 import { localDateKey } from '../dateUtils'
 import SpendingAnalytics from '../SpendingAnalytics'
@@ -14,15 +23,19 @@ function previousMonthKey(todayStr) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
-function KpiCard({ label, icon, value, valueClass = '', children }) {
+function KpiCard({ label, Icon, iconBg, value, valueClass = '', children }) {
   return (
-    <Card className="p-4 flex flex-col justify-between">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">{label}</span>
-        <span className="text-base" aria-hidden="true">{icon}</span>
+    <Card hover className="p-4 sm:p-5 flex flex-col justify-between">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">{label}</span>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
+          <Icon className="h-4.5 w-4.5" strokeWidth={2.2} />
+        </span>
       </div>
-      <div className={`mt-1.5 text-xl xl:text-2xl font-extrabold ${valueClass}`}>{value}</div>
-      <div className="mt-1 text-[11px] text-gray-400">{children}</div>
+      <div className={`mt-2 text-xl xl:text-2xl font-extrabold tabular-nums tracking-tight ${valueClass}`}>
+        {value}
+      </div>
+      <div className="mt-1.5 text-[11px] text-gray-400">{children}</div>
     </Card>
   )
 }
@@ -81,11 +94,12 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Hàng 1: 4 thẻ chỉ số */}
+      {/* Hàng 1: 4 thẻ KPI */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Tổng tiền"
-          icon="💎"
+          Icon={Gem}
+          iconBg="bg-sky-500/12 text-sky-500"
           value={signed(totalMoney)}
           valueClass={totalMoney < 0 ? 'text-alert' : 'text-ink dark:text-gray-100'}
         >
@@ -94,31 +108,45 @@ export default function DashboardPage() {
 
         <KpiCard
           label="Số dư khả dụng"
-          icon="💰"
+          Icon={Wallet}
+          iconBg={availableBalance < 0 ? 'bg-alert/12 text-alert' : 'bg-sage/15 text-sage'}
           value={`${availableBalance >= 0 ? '+' : '-'}${vnd(Math.abs(availableBalance))}`}
           valueClass={availableBalance < 0 ? 'text-alert' : 'text-sage'}
         >
-          <span className="flex items-center justify-between">
+          <span className="flex items-center justify-between gap-2">
             <span>Thu − Chi − Đã bỏ hũ</span>
-            <Link to="/budgets" className="font-semibold text-sage hover:underline">Điều chỉnh →</Link>
+            <Link to="/budgets" className="font-bold text-sage hover:underline shrink-0">Điều chỉnh →</Link>
           </span>
         </KpiCard>
 
-        <KpiCard label="Hũ tiết kiệm" icon="🏺" value={vnd(jarTotal)} valueClass="text-amber">
-          <span className="flex items-center justify-between">
+        <KpiCard
+          label="Hũ tiết kiệm"
+          Icon={PiggyBank}
+          iconBg="bg-amber/15 text-amber"
+          value={vnd(jarTotal)}
+          valueClass="text-amber"
+        >
+          <span className="flex items-center justify-between gap-2">
             <span>{jars.length} hũ đang theo dõi</span>
-            <Link to="/jars" className="font-semibold text-sage hover:underline">Nạp / Rút →</Link>
+            <Link to="/jars" className="font-bold text-sage hover:underline shrink-0">Nạp / Rút →</Link>
           </span>
         </KpiCard>
 
-        <KpiCard label="Chi tháng này" icon="💸" value={vnd(monthExpense)} valueClass="text-alert">
+        <KpiCard
+          label="Chi tháng này"
+          Icon={TrendingDown}
+          iconBg="bg-alert/12 text-alert"
+          value={vnd(monthExpense)}
+          valueClass="text-alert"
+        >
           {prevMonthExpense === 0 && monthExpense === 0 ? (
             'Chưa có khoản chi nào'
           ) : expenseDelta === 0 ? (
             'Bằng tháng trước'
           ) : (
-            <span className={expenseDelta > 0 ? 'text-alert font-semibold' : 'text-sage font-semibold'}>
-              {expenseDelta > 0 ? '▲' : '▼'} {vnd(Math.abs(expenseDelta))}
+            <span className={`inline-flex items-center gap-1 font-semibold ${expenseDelta > 0 ? 'text-alert' : 'text-sage'}`}>
+              {expenseDelta > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+              {vnd(Math.abs(expenseDelta))}
               {expenseDeltaPct !== null ? ` (${Math.abs(expenseDeltaPct)}%)` : ''} so với tháng trước
             </span>
           )}
@@ -127,18 +155,17 @@ export default function DashboardPage() {
 
       {/* Hàng 2: lưới 12 cột cân đối */}
       <div className="grid gap-6 xl:grid-cols-12 items-start">
-        {/* Cột trái (8/12): Phân tích & So sánh chi tiêu */}
         <div className="xl:col-span-8 min-w-0">
           <SpendingAnalytics />
         </div>
 
-        {/* Cột phải (4/12): Ngân sách, Hũ, Giao dịch gần đây */}
         <div className="space-y-6 xl:col-span-4 min-w-0">
           <Card>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
-                <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5 truncate">
-                  <span aria-hidden="true">⚡</span> Ngân sách nổi bật
+                <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-2 truncate">
+                  <Zap className="h-4 w-4 text-sage shrink-0" strokeWidth={2.2} />
+                  <span className="truncate">Ngân sách nổi bật</span>
                 </h3>
                 {budgets.length > 0 && (
                   <span
@@ -177,7 +204,7 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <Bar pct={b.percent_used} cls={colorMap[b.warning_level]} />
-                    <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                    <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 tabular-nums">
                       <span>{vnd(b.spent)} / {vnd(b.limit_amount)}</span>
                       {b.is_exceeded ? (
                         <span className="font-bold text-alert">Vượt {vnd(b.spent - b.limit_amount)}</span>
@@ -200,8 +227,9 @@ export default function DashboardPage() {
 
           <Card>
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5">
-                <span aria-hidden="true">🏺</span> Tiến độ hũ tiết kiệm
+              <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-2">
+                <PiggyBank className="h-4 w-4 text-amber shrink-0" strokeWidth={2.2} />
+                <span>Tiến độ hũ tiết kiệm</span>
               </h3>
               <Link to="/jars" className="shrink-0 text-xs font-bold text-sage hover:underline">
                 Xem tất cả{jars.length > 0 ? ` (${jars.length})` : ''} →
@@ -219,17 +247,17 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-1.5 shrink-0">
                           {j.allocation_percentage > 0 && (
                             <span
-                              className="text-[10px] font-bold bg-mist dark:bg-gray-800 text-gray-600 dark:text-gray-300 px-1.5 py-0.5 rounded-md"
+                              className="inline-flex items-center gap-0.5 text-[10px] font-bold bg-mist dark:bg-gray-800 text-gray-600 dark:text-gray-300 px-1.5 py-0.5 rounded-md"
                               title="Tỷ lệ tự động trích từ thu nhập"
                             >
-                              ⚡ {j.allocation_percentage}%
+                              <Zap className="h-2.5 w-2.5" /> {j.allocation_percentage}%
                             </span>
                           )}
-                          <span className="text-xs font-bold text-sage">{pct}%</span>
+                          <span className="text-xs font-bold text-sage tabular-nums">{pct}%</span>
                         </div>
                       </div>
                       <Bar pct={pct} cls="bg-sage" />
-                      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 tabular-nums">
                         <span><b className="text-ink dark:text-gray-200">{vnd(j.current_amount)}</b> / {vnd(j.target_amount)}</span>
                         {j.deadline && <span className="text-[11px]">Hạn {j.deadline}</span>}
                       </div>
@@ -249,8 +277,9 @@ export default function DashboardPage() {
 
           <Card>
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5">
-                <span aria-hidden="true">🕘</span> Giao dịch gần đây
+              <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-2">
+                <Clock className="h-4 w-4 text-sage shrink-0" strokeWidth={2.2} />
+                <span>Giao dịch gần đây</span>
               </h3>
               <Link to="/transactions" className="shrink-0 text-xs font-bold text-sage hover:underline">
                 Xem tất cả →
@@ -283,7 +312,7 @@ export default function DashboardPage() {
                           <div className="truncate text-[11px] text-gray-400">{t.date} · {c?.name || 'Khác'}</div>
                         </div>
                       </div>
-                      <span className={`shrink-0 text-sm font-extrabold ${isIncome ? 'text-sage' : 'text-ink'}`}>
+                      <span className={`shrink-0 text-sm font-extrabold tabular-nums ${isIncome ? 'text-sage' : 'text-ink'}`}>
                         {isIncome ? '+' : '-'}{vnd(t.amount)}
                       </span>
                     </div>

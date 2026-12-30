@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, CheckCircle2, RotateCcw, Settings2, Target, TrendingDown, Wallet, X } from 'lucide-react'
 import {
   addBudget,
   addCategory,
@@ -103,9 +104,13 @@ export default function BudgetsPage() {
             <button
               type="button"
               onClick={() => setShowAddCat(!showAddCat)}
-              className="rounded-xl bg-mist dark:bg-gray-800 px-3 py-1.5 text-xs font-bold text-sage hover:opacity-85 transition-opacity cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-mist dark:bg-gray-800 px-3 py-1.5 text-xs font-bold text-sage hover:opacity-85 transition-opacity cursor-pointer"
             >
-              {showAddCat ? '✕ Đóng danh mục' : '⚙️ Danh mục'}
+              {showAddCat ? (
+                <><X className="h-3.5 w-3.5" /> Đóng danh mục</>
+              ) : (
+                <><Settings2 className="h-3.5 w-3.5" /> Danh mục</>
+              )}
             </button>
           </div>
 
@@ -225,7 +230,10 @@ export default function BudgetsPage() {
 
         <Card>
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-            <h3 className="font-bold text-ink">💰 Điều chỉnh số dư khả dụng</h3>
+            <h3 className="font-bold text-ink flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-sage shrink-0" strokeWidth={2.2} />
+              <span>Điều chỉnh số dư khả dụng</span>
+            </h3>
             {data && (
               <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 Hiện tại:{' '}
@@ -261,9 +269,9 @@ export default function BudgetsPage() {
                 type="button"
                 disabled={resetIncomeM.isPending}
                 onClick={() => resetIncomeM.mutate()}
-                className="bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap"
               >
-                ↺ Tự động
+                <RotateCcw className="h-3.5 w-3.5" /> Tự động
               </button>
             </div>
           </div>
@@ -274,25 +282,29 @@ export default function BudgetsPage() {
       <div className="space-y-4 min-w-0">
         {budgets.length > 0 && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase text-gray-400">Tổng hạn mức</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-ink tabular-nums truncate">
                   {vnd(totalLimit)}
                 </div>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg" aria-hidden="true">🎯</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-500 dark:text-gray-300">
+                <Target className="h-5 w-5" strokeWidth={2.1} />
+              </span>
             </Card>
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase text-gray-400">Đã chi trong kỳ</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-alert tabular-nums truncate">
                   {vnd(totalSpent)}
                 </div>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alert/10 text-lg" aria-hidden="true">💸</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alert/12 text-alert">
+                <TrendingDown className="h-5 w-5" strokeWidth={2.2} />
+              </span>
             </Card>
-            <Card className="p-4 flex items-center justify-between gap-2">
+            <Card hover className="p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase text-gray-400">
                   {alertCount > 0 ? `Còn lại · ${alertCount} cảnh báo` : 'Còn lại'}
@@ -306,12 +318,15 @@ export default function BudgetsPage() {
                 </div>
               </div>
               <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${
-                  alertCount > 0 ? 'bg-amber/15' : 'bg-sage/10'
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  alertCount > 0 ? 'bg-amber/15 text-amber' : 'bg-sage/12 text-sage'
                 }`}
-                aria-hidden="true"
               >
-                {alertCount > 0 ? '⚠️' : '✅'}
+                {alertCount > 0 ? (
+                  <AlertTriangle className="h-5 w-5" strokeWidth={2.2} />
+                ) : (
+                  <CheckCircle2 className="h-5 w-5" strokeWidth={2.2} />
+                )}
               </span>
             </Card>
           </div>
