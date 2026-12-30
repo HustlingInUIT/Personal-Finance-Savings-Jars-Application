@@ -1,57 +1,57 @@
 # FinTrack — Personal Finance & Savings Jars
 
-FinTrack là ứng dụng web giúp theo dõi thu chi cá nhân, quản lý hạn mức ngân sách và lập các mục tiêu tiết kiệm theo từng “hũ”.
+FinTrack là ứng dụng web quản lý tài chính cá nhân giúp bạn theo dõi thu chi hàng ngày, kiểm soát hạn mức ngân sách và tự động tích lũy vào các “hũ tiết kiệm”.
+
+Các tính năng chính:
+- **Tổng quan & phân tích:** KPI số dư khả dụng, biểu đồ xu hướng 6 tháng, so sánh chi tiêu theo kỳ và báo cáo tổng hợp năm.
+- **Quản lý giao dịch:** Tách bảng Chi tiêu / Thu nhập, lọc nâng cao (khoảng ngày, khoảng tiền, sắp xếp), sửa nhanh và hoàn tác khi xóa.
+- **Ngân sách:** Đặt hạn mức theo ngày hoặc tháng cho từng danh mục, cảnh báo sớm khi sắp chạm hoặc vượt ngưỡng.
+- **Hũ tiết kiệm:** Nạp/rút tiền, tự động trích % khi có thu nhập, xem lịch sử tự trích và gợi ý số tiền cần góp mỗi tháng để kịp hạn.
+- **Tài khoản & cá nhân hóa:** Đăng ký/đăng nhập (JWT), đổi mật khẩu/PIN, quản lý danh mục, đặt lại dữ liệu hoặc xóa tài khoản, trung tâm thông báo, dark mode và tùy chỉnh giao diện.
 
 ## Công nghệ
 
-- **Frontend:** React 18, Vite, Tailwind CSS 4, React Router, TanStack Query.
-- **Backend:** Java 21, Spring Boot, Spring Web MVC, Spring Data JPA.
-- **Cơ sở dữ liệu backend:** SQL Server 
+- **Frontend:** React 18, Vite 8, Tailwind CSS 4, React Router 7, TanStack Query 5, Lucide Icons.
+- **Backend:** Java 21, Spring Boot 4, Spring Web MVC, Spring Data JPA (Hibernate 7), Lombok, JWT.
+- **Cơ sở dữ liệu:** Microsoft SQL Server.
 
-## Chạy frontend
+## Cách chạy Frontend
 
 Yêu cầu Node.js và npm.
 
 ```bash
 cd Frontend
-npm install
+npm install --legacy-peer-deps
 npm run dev
 ```
 
 Mở địa chỉ Vite hiển thị trong terminal, mặc định là <http://localhost:5173>.
 
-Trên Windows PowerShell, nếu chính sách thực thi chặn `npm.ps1`, dùng lệnh `npm.cmd run dev` thay cho `npm run dev`.
+> Trên Windows PowerShell, nếu bị chặn `npm.ps1`, dùng `npm.cmd` thay cho `npm`.
 
-Tạo bản build production:
+Build production:
 
 ```bash
 cd Frontend
 npm run build
 ```
 
-## Chạy backend
+## Cách chạy Backend
 
-Yêu cầu JDK 21, SQL Server đang chạy và Maven Wrapper có thể tải các dependency cần thiết.
+Yêu cầu JDK 21 và Microsoft SQL Server đang chạy.
 
 1. Tạo database `personal_finance_db` trên SQL Server.
-2. Tạo cấu hình local từ file mẫu `Backend/src/main/resources/application.example.properties` bằng cách sao chép thành `Backend/src/main/resources/application.properties`. File `application.properties` là cấu hình local và đã được ignore bởi Git.
-3. Cung cấp các biến môi trường datasource trước khi chạy:
+2. Sao chép `Backend/src/main/resources/application.example.properties` thành `Backend/src/main/resources/application.properties` (file này đã được ignore bởi Git).
+3. Cấu hình thông tin kết nối database (qua file `application.properties` hoặc các biến môi trường):
    - `SPRING_DATASOURCE_URL`
    - `SPRING_DATASOURCE_USERNAME`
    - `SPRING_DATASOURCE_PASSWORD`
-   Không commit thông tin đăng nhập thật.
-4. Chạy backend từ thư mục gốc:
+   - `APP_AUTH_SECRET` *(tùy chọn ở local; nên đặt khi deploy production)*
+4. Chạy backend:
 
 ```powershell
 cd Backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Backend mặc định lắng nghe tại <http://localhost:8080>. CORS hiện được cấu hình cho frontend chạy tại `http://localhost:5173`.
-
-Có thể chạy kiểm thử backend bằng Maven Wrapper sau khi đã cấu hình database:
-
-```powershell
-cd Backend
-.\mvnw.cmd test
-```
+Backend mặc định lắng nghe tại <http://localhost:8080> (CORS cho phép `http://localhost:5173`).
