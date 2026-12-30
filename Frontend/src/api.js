@@ -347,3 +347,20 @@ export const resetMonthlyIncomeOffset = () => apiFetch('/finance/monthly-income'
     month: currentMonthStr()
   })
 })
+
+export const getProfile = () => apiFetch('/auth/me')
+
+export const updateProfile = (profile) => apiFetch('/auth/me', {
+  method: 'PUT',
+  body: JSON.stringify(profile)
+})
+
+export const changePassword = (payload) => apiFetch('/auth/me/password', {
+  method: 'PUT',
+  body: JSON.stringify(payload)
+})
+
+export const changePin = (payload) => apiFetch('/auth/me/pin', {
+  method: 'PUT',
+  body: JSON.stringify(payload)
+})

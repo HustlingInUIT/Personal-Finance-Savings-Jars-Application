@@ -15,8 +15,8 @@ import {
   Palette,
   PiggyBank,
   Plus,
-  ReceiptText,
   Sun,
+  UserRound,
   Wallet,
   Zap
 } from 'lucide-react'
@@ -24,6 +24,7 @@ import { AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, getDashboard, isTokenExpired } fr
 import { Dashboard, Transactions, Budgets, Jars } from './pages'
 import QuickAdd from './QuickAdd'
 import AuthPage from './AuthPage'
+import ProfileModal from './components/ProfileModal'
 import { BackgroundEffect, PersonalizePanel, usePersonalization } from './Personalize'
 
 const navItems = [
@@ -101,7 +102,7 @@ function ContentTopBar() {
 
 function AccountMenu({
   displayName, username, userInitial, accentColor, isDark, setIsDark,
-  layoutWidth, onToggleLayoutWidth,
+  layoutWidth, onToggleLayoutWidth, onOpenProfile,
   open, setOpen, onPersonalize, onLogout, placement = 'down', showName = true, fullWidth = false
 }) {
   const panelPosition =
@@ -148,6 +149,19 @@ function AccountMenu({
           </div>
 
           <div className="py-1 space-y-0.5">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onOpenProfile()
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <UserRound className="h-4 w-4 text-gray-400" />
+              Hồ sơ &amp; Bảo mật
+            </button>
+
             <button
               type="button"
               role="menuitem"
@@ -235,6 +249,7 @@ function AnimatedRoutes() {
 export default function App() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
   const [authNotice, setAuthNotice] = useState('')
   const [showAccountMenu, setShowAccountMenu] = useState(false)
 
@@ -274,6 +289,7 @@ export default function App() {
         return null
       })
       setOpen(false)
+      setShowProfile(false)
       queryClient.clear()
     }
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
@@ -310,6 +326,7 @@ export default function App() {
     setAuthNotice('')
     setShowAccountMenu(false)
     setShowPersonalize(false)
+    setShowProfile(false)
     setAuthenticatedUser(null)
   }
 
@@ -333,6 +350,7 @@ export default function App() {
         ...current,
         layoutWidth: current.layoutWidth === 'compact' ? 'wide' : 'compact'
       })),
+    onOpenProfile: () => setShowProfile(true),
     open: showAccountMenu,
     setOpen: setShowAccountMenu,
     onPersonalize: () => setShowPersonalize((visible) => !visible),
@@ -512,6 +530,25 @@ export default function App() {
         </nav>
 
         {open && <QuickAdd onClose={() => setOpen(false)} />}
+        {showProfile && (
+          <ProfileModal
+            onClose={() => setShowProfile(false)}
+            onProfileUpdated={(updated) => {
+              setAuthenticatedUser((current) => {
+                const next = { ...current, fullName: updated.fullName }
+                localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next))
+                return next
+              })
+            }}
+            onTokenUpdated={(newToken) => {
+              setAuthenticatedUser((current) => {
+                const next = { ...current, token: newToken }
+                localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next))
+                return next
+              })
+            }}
+          />
+        )}
       </div>
     </>
   )

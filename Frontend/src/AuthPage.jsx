@@ -53,9 +53,11 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
 
   const submitLogin = async (event) => {
     event.preventDefault()
+    const username = login.username.trim()
+    if (!username) return setError('Vui lòng nhập tên đăng nhập.')
     setBusy(true); setError(''); setSuccess('')
     try {
-      const result = await authRequest('/login', login)
+      const result = await authRequest('/login', { ...login, username })
       onAuthenticated(result)
     } catch (ex) {
       setError(ex.message)
@@ -67,14 +69,29 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
   const submitRegister = async (event) => {
     event.preventDefault()
     setError(''); setSuccess('')
+    const username = register.username.trim()
+    const fullName = register.fullName.trim()
+    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) {
+      return setError('Tên đăng nhập gồm 3–50 ký tự chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới.')
+    }
+    if (!fullName) return setError('Vui lòng nhập họ tên.')
+    if (register.password.length < 6) return setError('Mật khẩu cần ít nhất 6 ký tự.')
     if (register.password !== register.confirmPassword) return setError('Mật khẩu nhập lại không khớp.')
     if (!/^\d{4,6}$/.test(register.pincode)) return setError('Mã PIN phải gồm 4–6 chữ số.')
     if (register.pincode !== register.confirmPincode) return setError('Mã PIN nhập lại không khớp.')
     setBusy(true)
     try {
-      await authRequest('/register', register)
+      await authRequest('/register', {
+        username,
+        password: register.password,
+        fullName,
+        birthDate: register.birthDate,
+        email: register.email.trim(),
+        phone: register.phone.trim(),
+        pincode: register.pincode
+      })
       setSuccess('Đăng ký thành công. Bạn có thể đăng nhập ngay.')
-      setLogin({ username: register.username, password: '' })
+      setLogin({ username, password: '' })
       setMode('login')
     } catch (ex) {
       setError(ex.message)
@@ -86,14 +103,20 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
   const submitReset = async (event) => {
     event.preventDefault()
     setError(''); setSuccess('')
+    const username = reset.username.trim()
+    if (!username) return setError('Vui lòng nhập tên đăng nhập.')
     if (!/^\d{4,6}$/.test(reset.pincode)) return setError('Mã PIN phải gồm 4–6 chữ số.')
     if (reset.newPassword.length < 6) return setError('Mật khẩu mới cần ít nhất 6 ký tự.')
     if (reset.newPassword !== reset.confirmPassword) return setError('Mật khẩu nhập lại không khớp.')
     setBusy(true)
     try {
-      await authRequest('/forgot-password', reset)
+      await authRequest('/forgot-password', {
+        username,
+        pincode: reset.pincode,
+        newPassword: reset.newPassword
+      })
       setSuccess('Đã đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.')
-      setLogin({ username: reset.username, password: '' })
+      setLogin({ username, password: '' })
       setReset({ username: '', pincode: '', newPassword: '', confirmPassword: '' })
       setMode('login')
     } catch (ex) {
@@ -232,29 +255,29 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
             <form onSubmit={submitRegister} className="space-y-3 max-h-[58vh] overflow-y-auto pr-1">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={labelClass}>Tên đăng nhập <span className="text-alert">*</span>
-                  <input className={inputClass} value={register.username} onChange={(e) => setRegister({ ...register, username: e.target.value })} autoComplete="username" required />
+                  <input className={inputClass} value={register.username} onChange={(e) => setRegister({ ...register, username: e.target.value })} autoComplete="username" minLength={3} maxLength={50} pattern="[a-zA-Z0-9._\-]{3,50}" title="3–50 ký tự chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới" required />
                 </label>
                 <label className={labelClass}>Họ tên <span className="text-alert">*</span>
-                  <input className={inputClass} value={register.fullName} onChange={(e) => setRegister({ ...register, fullName: e.target.value })} required />
+                  <input className={inputClass} value={register.fullName} onChange={(e) => setRegister({ ...register, fullName: e.target.value })} maxLength={100} required />
                 </label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={labelClass}>Mật khẩu <span className="text-alert">*</span>
-                  <input type="password" className={inputClass} value={register.password} onChange={(e) => setRegister({ ...register, password: e.target.value })} autoComplete="new-password" minLength="6" required />
+                  <input type="password" className={inputClass} value={register.password} onChange={(e) => setRegister({ ...register, password: e.target.value })} autoComplete="new-password" minLength={6} maxLength={128} required />
                 </label>
                 <label className={labelClass}>Nhập lại mật khẩu <span className="text-alert">*</span>
-                  <input type="password" className={inputClass} value={register.confirmPassword} onChange={(e) => setRegister({ ...register, confirmPassword: e.target.value })} autoComplete="new-password" required />
+                  <input type="password" className={inputClass} value={register.confirmPassword} onChange={(e) => setRegister({ ...register, confirmPassword: e.target.value })} autoComplete="new-password" maxLength={128} required />
                 </label>
               </div>
               <label className={labelClass}>Ngày sinh <span className="text-alert">*</span>
-                <input type="date" className={inputClass} max={localDateKey()} value={register.birthDate} onChange={(e) => setRegister({ ...register, birthDate: e.target.value })} required />
+                <input type="date" className={inputClass} min="1900-01-01" max={localDateKey()} value={register.birthDate} onChange={(e) => setRegister({ ...register, birthDate: e.target.value })} required />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={labelClass}>Email (tùy chọn)
-                  <input type="email" className={inputClass} value={register.email} onChange={(e) => setRegister({ ...register, email: e.target.value })} autoComplete="email" />
+                  <input type="email" className={inputClass} value={register.email} onChange={(e) => setRegister({ ...register, email: e.target.value })} autoComplete="email" maxLength={150} />
                 </label>
                 <label className={labelClass}>Số điện thoại (tùy chọn)
-                  <input type="tel" className={inputClass} value={register.phone} onChange={(e) => setRegister({ ...register, phone: e.target.value })} autoComplete="tel" />
+                  <input type="tel" className={inputClass} value={register.phone} onChange={(e) => setRegister({ ...register, phone: e.target.value })} autoComplete="tel" maxLength={20} />
                 </label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

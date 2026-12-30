@@ -9,7 +9,9 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Nationalized;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 
@@ -23,9 +25,11 @@ public class UserAccount {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false)
     private String passwordHash;
 
@@ -42,6 +46,10 @@ public class UserAccount {
     @Column(length = 20)
     private String phone;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 100)
     private String pincodeHash;
+
+    // Tăng giá trị này mỗi khi đổi/khôi phục mật khẩu để vô hiệu hóa toàn bộ token cũ
+    private Integer tokenVersion = 0;
 }

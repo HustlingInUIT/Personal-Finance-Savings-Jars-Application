@@ -21,17 +21,15 @@ import org.springframework.stereotype.Component;
 public final class JwtService {
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
     private static final int MIN_SECRET_LENGTH = 32;
+
+    // Hỗ trợ cả token cũ chưa có trường "ver" (mặc định 0) để không văng user khi vừa nâng cấp
     private static final Pattern PAYLOAD_PATTERN =
-            Pattern.compile("^\\{\"sub\":\"(\\d+)\",\"username\":\".*\",\"exp\":(\\d+)\\}$", Pattern.DOTALL);
+            Pattern.compile("^\\{\"sub\":\"(\\d+)\",\"username\":\".*\",\"exp\":(\\d+)(?:,\"ver\":(\\d+))?\\}$", Pattern.DOTALL);
+
+    public record TokenClaims(Long userId, int tokenVersion) {}
 
     private final byte[] secret;
 
-    /**
-     * Thứ tự ưu tiên lấy secret:
-     * 1. Property app.auth.secret (map từ biến môi trường APP_AUTH_SECRET).
-     * 2. File secret cục bộ (mặc định ".auth-secret") — tự tạo ở lần chạy đầu,
-     *    giúp token không bị vô hiệu sau mỗi lần restart khi dev.
-     */
     public JwtService(@Value("${app.auth.secret:}") String configuredSecret,
                       @Value("${app.auth.secret-file:.auth-secret}") String secretFile) {
         this.secret = resolveSecret(configuredSecret, secretFile).getBytes(StandardCharsets.UTF_8);
@@ -69,18 +67,18 @@ public final class JwtService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
     }
 
-    public String createToken(Long userId, String username) {
+    public String createToken(Long userId, String username, int tokenVersion) {
         long expiresAt = Instant.now().plusSeconds(24 * 60 * 60).getEpochSecond();
         String payload = Base64.getUrlEncoder().withoutPadding().encodeToString(
                 ("{\"sub\":\"" + userId + "\",\"username\":\"" + escape(username)
-                        + "\",\"exp\":" + expiresAt + "}").getBytes(StandardCharsets.UTF_8));
+                        + "\",\"exp\":" + expiresAt + ",\"ver\":" + tokenVersion + "}").getBytes(StandardCharsets.UTF_8));
         String header = Base64.getUrlEncoder().withoutPadding().encodeToString(
                 "{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
         String unsigned = header + "." + payload;
         return unsigned + "." + sign(unsigned);
     }
 
-    public Long validateToken(String token) {
+    public TokenClaims validateTokenClaims(String token) {
         if (token == null) return null;
         String[] parts = token.split("\\.");
         if (parts.length != 3) return null;
@@ -91,11 +89,17 @@ public final class JwtService {
             if (!matcher.matches()) return null;
             long userId = Long.parseLong(matcher.group(1));
             long exp = Long.parseLong(matcher.group(2));
+            int version = matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3));
             if (Instant.now().getEpochSecond() >= exp) return null;
-            return userId;
+            return new TokenClaims(userId, version);
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    public Long validateToken(String token) {
+        TokenClaims claims = validateTokenClaims(token);
+        return claims == null ? null : claims.userId();
     }
 
     private String sign(String value) {
