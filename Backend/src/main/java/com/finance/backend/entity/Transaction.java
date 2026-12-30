@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Nationalized;
 
 @Entity
 @Table(name = "transactions")
@@ -15,17 +16,20 @@ public class Transaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private Long categoryId; // ID của danh mục
-    private Double amount;   // Số tiền
+    private Long categoryId;
+    private Double amount;
 
-    @Column(columnDefinition = "nvarchar(20)")
-    private String type;     // 'expense' hoặc 'income'
+    @Nationalized
+    @Column(length = 20, columnDefinition = "nvarchar(20)")
+    private String type;
 
-    @Column(columnDefinition = "nvarchar(20)")
-    private String date;     // Ngày giao dịch (YYYY-MM-DD)
+    @Nationalized
+    @Column(length = 20, columnDefinition = "nvarchar(20)")
+    private String date;
 
-    @Column(columnDefinition = "nvarchar(300)")
-    private String note;     // Ghi chú
+    @Nationalized
+    @Column(length = 300, columnDefinition = "nvarchar(300)")
+    private String note;
 
     private Long userId;
 }

@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Nationalized;
 
 @Entity
 @Table(name = "savings_jars")
@@ -15,14 +16,16 @@ public class SavingsJar {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(columnDefinition = "nvarchar(200)")
+    @Nationalized
+    @Column(length = 200, columnDefinition = "nvarchar(200)")
     private String name;
 
     private Double targetAmount;
     private Double currentAmount;
     private Integer allocationPercentage;
 
-    @Column(columnDefinition = "nvarchar(20)")
+    @Nationalized
+    @Column(length = 20, columnDefinition = "nvarchar(20)")
     private String deadline;
 
     private Long userId;

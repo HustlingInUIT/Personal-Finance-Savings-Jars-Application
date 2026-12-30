@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Nationalized;
 
 import java.time.LocalDate;
 
@@ -28,7 +29,8 @@ public class UserAccount {
     @Column(nullable = false)
     private String passwordHash;
 
-    @Column(nullable = false, columnDefinition = "nvarchar(100)")
+    @Nationalized
+    @Column(nullable = false, length = 100, columnDefinition = "nvarchar(100)")
     private String fullName;
 
     @Column(nullable = false)

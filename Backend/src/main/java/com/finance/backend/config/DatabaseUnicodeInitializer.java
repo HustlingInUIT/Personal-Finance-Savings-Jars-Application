@@ -1,7 +1,5 @@
 package com.finance.backend.config;
 
-import com.finance.backend.entity.Category;
-import com.finance.backend.repository.CategoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -16,136 +14,219 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Tự động chuyển các cột VARCHAR cũ trong SQL Server sang NVARCHAR (do Hibernate ddl-auto=update
- * không tự đổi kiểu cột đã tồn tại) và khôi phục tiếng Việt + Emoji cho các danh mục mặc định bị lỗi "?".
+ * Tự động chuyển toàn bộ các cột chữ (VARCHAR/CHAR/TEXT) trong các bảng nghiệp vụ SQL Server
+ * sang NVARCHAR (xử lý cả trường hợp vướng Default Constraint) và dùng PreparedStatement.setNString
+ * khôi phục tiếng Việt + Emoji cho các danh mục bị lỗi dấu "?".
  */
 @Component
 public class DatabaseUnicodeInitializer implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DatabaseUnicodeInitializer.class);
 
-    private record ColumnSpec(String table, String column, String definition) {}
-
-    private static final List<ColumnSpec> UNICODE_COLUMNS = List.of(
-            new ColumnSpec("categories", "name", "NVARCHAR(100) NULL"),
-            new ColumnSpec("categories", "icon", "NVARCHAR(20) NULL"),
-            new ColumnSpec("categories", "type", "NVARCHAR(20) NULL"),
-            new ColumnSpec("transactions", "note", "NVARCHAR(300) NULL"),
-            new ColumnSpec("transactions", "type", "NVARCHAR(20) NULL"),
-            new ColumnSpec("transactions", "date", "NVARCHAR(20) NULL"),
-            new ColumnSpec("savings_jars", "name", "NVARCHAR(200) NULL"),
-            new ColumnSpec("savings_jars", "deadline", "NVARCHAR(20) NULL"),
-            new ColumnSpec("user_accounts", "full_name", "NVARCHAR(100) NOT NULL"),
-            new ColumnSpec("budgets", "period_type", "NVARCHAR(50) NULL"),
-            new ColumnSpec("monthly_incomes", "month", "NVARCHAR(50) NULL")
+    private static final Set<String> TARGET_TABLES = Set.of(
+            "categories", "transactions", "savings_jars", "user_accounts", "budgets", "monthly_incomes"
     );
 
-    private record DefaultCategoryPattern(String regex, String exactName, String restoredIcon) {}
-
-    private static final List<DefaultCategoryPattern> DEFAULT_PATTERNS = List.of(
-            new DefaultCategoryPattern("^[aă\\?]n\\s+u[ốo\\?]ng$", "Ăn uống", "🍜"),
-            new DefaultCategoryPattern("^[đðd\\?]i\\s+l[ạa\\?]i$", "Đi lại", "🛵"),
-            new DefaultCategoryPattern("^mua\\s+s[ắa\\?]m$", "Mua sắm", "🛍️"),
-            new DefaultCategoryPattern("^gi[ảa\\?]i\\s+tr[íi\\?]$", "Giải trí", "🎮"),
-            new DefaultCategoryPattern("^l[ưu\\?][ơo\\?]ng$", "Lương", "💼"),
-            new DefaultCategoryPattern("^th[ưu\\?][ởo\\?]ng\\s*/\\s*th[êe\\?]m$", "Thưởng / Thêm", "🎁")
+    // Các cột ASCII thuần có gắn Unique/Hash không cần đổi
+    private static final Set<String> SKIP_COLUMNS = Set.of(
+            "username", "password_hash", "pincode_hash"
     );
+
+    // Dung ma Unicode hex de khong phu thuoc encoding luc IDE hoac Maven bien dich
+    private static final String NAME_FOOD = "\u0102n u\u1ED1ng";             // Ăn uống
+    private static final String ICON_FOOD = "\uD83C\uDF5C";                  // 🍜
+    private static final String NAME_TRAVEL = "\u0110i l\u1EA1i";            // Đi lại
+    private static final String ICON_TRAVEL = "\uD83D\uDEF5";                // 🛵
+    private static final String NAME_SHOPPING = "Mua s\u1EAFm";              // Mua sắm
+    private static final String ICON_SHOPPING = "\uD83D\uDECD\uFE0F";        // 🛍️
+    private static final String NAME_ENTERTAIN = "Gi\u1EA3i tr\u00ED";       // Giải trí
+    private static final String ICON_ENTERTAIN = "\uD83C\uDFAE";             // 🎮
+    private static final String NAME_SALARY = "L\u01B0\u01A1ng";             // Lương
+    private static final String ICON_SALARY = "\uD83D\uDCBC";                // 💼
+    private static final String NAME_BONUS = "Th\u01B0\u1EDFng / Th\u00EAm"; // Thưởng / Thêm
+    private static final String ICON_BONUS = "\uD83C\uDF81";                 // 🎁
+    private static final String ICON_DEFAULT_EXPENSE = "\uD83D\uDCCC";       // 📌
+    private static final String ICON_DEFAULT_INCOME = "\uD83D\uDCB0";        // 💰
 
     private final DataSource dataSource;
-    private final CategoryRepository categoryRepository;
 
-    public DatabaseUnicodeInitializer(DataSource dataSource, CategoryRepository categoryRepository) {
+    public DatabaseUnicodeInitializer(DataSource dataSource) {
         this.dataSource = dataSource;
-        this.categoryRepository = categoryRepository;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        upgradeSqlServerColumnsToNvarchar();
-        repairCorruptedCategories();
-    }
-
-    private void upgradeSqlServerColumnsToNvarchar() {
         try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(true);
             String product = connection.getMetaData().getDatabaseProductName();
-            if (product == null || !product.toLowerCase(Locale.ROOT).contains("sql server")) {
-                return;
+            if (product != null && product.toLowerCase(Locale.ROOT).contains("sql server")) {
+                upgradeAllVarcharColumnsSqlServer(connection);
             }
-
-            String checkSql = """
-                    SELECT DATA_TYPE
-                    FROM INFORMATION_SCHEMA.COLUMNS
-                    WHERE TABLE_NAME = ? AND COLUMN_NAME = ?
-                    """;
-
-            for (ColumnSpec spec : UNICODE_COLUMNS) {
-                try (PreparedStatement ps = connection.prepareStatement(checkSql)) {
-                    ps.setString(1, spec.table());
-                    ps.setString(2, spec.column());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next() && "varchar".equalsIgnoreCase(rs.getString("DATA_TYPE"))) {
-                            String alterSql = "ALTER TABLE [" + spec.table() + "] ALTER COLUMN ["
-                                    + spec.column() + "] " + spec.definition();
-                            try (Statement stmt = connection.createStatement()) {
-                                stmt.execute(alterSql);
-                                log.info("Đã nâng cấp cột {}.{} từ VARCHAR sang {}",
-                                        spec.table(), spec.column(), spec.definition());
-                            }
-                        }
-                    }
-                } catch (Exception colEx) {
-                    log.warn("Không thể chuyển đổi cột {}.{}: {}", spec.table(), spec.column(), colEx.getMessage());
-                }
-            }
+            repairCorruptedCategoriesJdbc(connection);
         } catch (Exception ex) {
-            log.warn("Bỏ qua bước kiểm tra cột NVARCHAR khi khởi động: {}", ex.getMessage());
+            log.error("[UNICODE-FIX] Lỗi khi kiểm tra/nâng cấp Unicode cho DB: {}", ex.getMessage(), ex);
         }
     }
 
-    private void repairCorruptedCategories() {
-        try {
-            List<Category> allCategories = categoryRepository.findAll();
-            List<Category> dirty = new ArrayList<>();
+    private record LegacyColumn(String schema, String table, String column, String dataType, int maxLength, boolean nullable) {}
 
-            for (Category category : allCategories) {
-                String rawName = category.getName() == null ? "" : category.getName().trim();
-                String lowerName = rawName.toLowerCase(Locale.ROOT);
-                String rawIcon = category.getIcon() == null ? "" : category.getIcon().trim();
-                boolean iconCorrupted = rawIcon.isEmpty() || rawIcon.matches("^\\?+$");
-                boolean changed = false;
+    private void upgradeAllVarcharColumnsSqlServer(Connection connection) {
+        List<LegacyColumn> legacyColumns = new ArrayList<>();
+        String query = """
+                SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE,
+                       ISNULL(CHARACTER_MAXIMUM_LENGTH, 255) AS MAX_LEN,
+                       IS_NULLABLE
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE DATA_TYPE IN ('varchar', 'char', 'text')
+                """;
 
-                for (DefaultCategoryPattern pattern : DEFAULT_PATTERNS) {
-                    if (lowerName.matches(pattern.regex())) {
-                        if (!pattern.exactName().equals(rawName)) {
-                            category.setName(pattern.exactName());
-                            changed = true;
-                        }
-                        if (iconCorrupted) {
-                            category.setIcon(pattern.restoredIcon());
-                            iconCorrupted = false;
-                            changed = true;
-                        }
-                        break;
-                    }
-                }
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery(query)) {
+            while (rs.next()) {
+                String table = rs.getString("TABLE_NAME");
+                String column = rs.getString("COLUMN_NAME");
+                if (table == null || column == null) continue;
+                if (!TARGET_TABLES.contains(table.toLowerCase(Locale.ROOT))) continue;
+                if (SKIP_COLUMNS.contains(column.toLowerCase(Locale.ROOT))) continue;
 
-                if (iconCorrupted) {
-                    category.setIcon("income".equals(category.getType()) ? "💰" : "📌");
-                    changed = true;
-                }
-
-                if (changed) {
-                    dirty.add(category);
-                }
-            }
-
-            if (!dirty.isEmpty()) {
-                categoryRepository.saveAll(dirty);
-                log.info("Đã tự động khôi phục tiếng Việt & Emoji cho {} danh mục bị lỗi font.", dirty.size());
+                legacyColumns.add(new LegacyColumn(
+                        rs.getString("TABLE_SCHEMA"),
+                        table,
+                        column,
+                        rs.getString("DATA_TYPE"),
+                        rs.getInt("MAX_LEN"),
+                        "YES".equalsIgnoreCase(rs.getString("IS_NULLABLE"))
+                ));
             }
         } catch (Exception ex) {
-            log.warn("Không thể tự động sửa dữ liệu danh mục bị lỗi font: {}", ex.getMessage());
+            log.error("[UNICODE-FIX] Không thể đọc INFORMATION_SCHEMA.COLUMNS: {}", ex.getMessage());
+            return;
         }
+
+        for (LegacyColumn col : legacyColumns) {
+            try {
+                dropDefaultConstraintIfExists(connection, col.schema(), col.table(), col.column());
+                String lengthPart = (col.maxLength() < 0 || col.maxLength() > 4000 || "text".equalsIgnoreCase(col.dataType()))
+                        ? "MAX"
+                        : String.valueOf(Math.max(col.maxLength(), 50));
+                String nullPart = col.nullable() ? "NULL" : "NOT NULL";
+                String alterSql = "ALTER TABLE [" + col.schema() + "].[" + col.table() + "] "
+                        + "ALTER COLUMN [" + col.column() + "] NVARCHAR(" + lengthPart + ") " + nullPart;
+                try (Statement alterStmt = connection.createStatement()) {
+                    alterStmt.execute(alterSql);
+                    log.info("[UNICODE-FIX] Đã đổi cột [{}.{}].[{}] từ {} sang NVARCHAR({}) {}",
+                            col.schema(), col.table(), col.column(), col.dataType(), lengthPart, nullPart);
+                }
+            } catch (Exception ex) {
+                log.error("[UNICODE-FIX] Không thể đổi cột {}.{}: {}", col.table(), col.column(), ex.getMessage());
+            }
+        }
+    }
+
+    private void dropDefaultConstraintIfExists(Connection connection, String schema, String table, String column) {
+        String findDefaultSql = """
+                SELECT dc.name
+                FROM sys.default_constraints dc
+                JOIN sys.columns c ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
+                JOIN sys.tables t ON t.object_id = c.object_id
+                JOIN sys.schemas s ON s.schema_id = t.schema_id
+                WHERE s.name = ? AND t.name = ? AND c.name = ?
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(findDefaultSql)) {
+            ps.setString(1, schema);
+            ps.setString(2, table);
+            ps.setString(3, column);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String constraintName = rs.getString(1);
+                    try (Statement dropStmt = connection.createStatement()) {
+                        dropStmt.execute("ALTER TABLE [" + schema + "].[" + table + "] DROP CONSTRAINT [" + constraintName + "]");
+                        log.info("[UNICODE-FIX] Đã gỡ Default Constraint [{}] trên {}.{}", constraintName, table, column);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private record CategoryFix(long id, String name, String icon) {}
+
+    private void repairCorruptedCategoriesJdbc(Connection connection) {
+        List<CategoryFix> fixes = new ArrayList<>();
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT id, name, icon, type FROM categories")) {
+            while (rs.next()) {
+                long id = rs.getLong("id");
+                String rawName = rs.getNString("name");
+                String rawIcon = rs.getNString("icon");
+                String type = rs.getString("type");
+
+                String trimmedName = rawName == null ? "" : rawName.trim();
+                String trimmedIcon = rawIcon == null ? "" : rawIcon.trim();
+
+                String fixedName = resolveRestoredName(trimmedName);
+                String fixedIcon = resolveRestoredIcon(fixedName, trimmedIcon, type);
+
+                if (!fixedName.equals(rawName) || !fixedIcon.equals(rawIcon)) {
+                    fixes.add(new CategoryFix(id, fixedName, fixedIcon));
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("[UNICODE-FIX] Không thể quét bảng categories: {}", ex.getMessage());
+            return;
+        }
+
+        if (fixes.isEmpty()) return;
+
+        try (PreparedStatement ps = connection.prepareStatement("UPDATE categories SET name = ?, icon = ? WHERE id = ?")) {
+            for (CategoryFix fix : fixes) {
+                ps.setNString(1, fix.name());
+                ps.setNString(2, fix.icon());
+                ps.setLong(3, fix.id());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+            log.info("[UNICODE-FIX] Đã khôi phục tiếng Việt & Emoji cho {} danh mục.", fixes.size());
+        } catch (Exception ex) {
+            log.error("[UNICODE-FIX] Không thể cập nhật lại bảng categories: {}", ex.getMessage());
+        }
+    }
+
+    private static String resolveRestoredName(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.equals("an u?ng") || lower.equals("?n u?ng") || lower.equals("an uong") || lower.matches("^[a\u0103\\?]n\\s+u.+ng$")) {
+            return NAME_FOOD;
+        }
+        if (lower.contains("i l?i") || lower.equals("di lai") || lower.matches("^[\u0111\u00F0d\\?]i\\s+l.+i$")) {
+            return NAME_TRAVEL;
+        }
+        if (lower.equals("mua s?m") || lower.equals("mua sam") || lower.matches("^mua\\s+s.+m$")) {
+            return NAME_SHOPPING;
+        }
+        if (lower.startsWith("gi?i tr") || lower.equals("giai tri") || lower.matches("^gi.+i\\s+tr.+$")) {
+            return NAME_ENTERTAIN;
+        }
+        if (lower.equals("lu?ng") || lower.equals("l??ng") || lower.equals("luong")) {
+            return NAME_SALARY;
+        }
+        if ((lower.startsWith("thu?ng") || lower.startsWith("th??ng") || lower.startsWith("thuong")) && lower.contains("/")) {
+            return NAME_BONUS;
+        }
+        return name;
+    }
+
+    private static String resolveRestoredIcon(String resolvedName, String currentIcon, String type) {
+        boolean corrupted = currentIcon.isEmpty() || currentIcon.contains("?");
+        if (!corrupted) return currentIcon;
+
+        if (NAME_FOOD.equals(resolvedName)) return ICON_FOOD;
+        if (NAME_TRAVEL.equals(resolvedName)) return ICON_TRAVEL;
+        if (NAME_SHOPPING.equals(resolvedName)) return ICON_SHOPPING;
+        if (NAME_ENTERTAIN.equals(resolvedName)) return ICON_ENTERTAIN;
+        if (NAME_SALARY.equals(resolvedName)) return ICON_SALARY;
+        if (NAME_BONUS.equals(resolvedName)) return ICON_BONUS;
+        return "income".equalsIgnoreCase(type) ? ICON_DEFAULT_INCOME : ICON_DEFAULT_EXPENSE;
     }
 }

@@ -83,12 +83,12 @@ public class AuthController {
 
     private void initializeUserCategories(UserAccount user) {
         categoryRepository.saveAll(java.util.List.of(
-                new Category(null, "Ăn uống", "🍜", "expense", user.getId()),
-                new Category(null, "Đi lại", "🛵", "expense", user.getId()),
-                new Category(null, "Mua sắm", "🛍️", "expense", user.getId()),
-                new Category(null, "Giải trí", "🎮", "expense", user.getId()),
-                new Category(null, "Lương", "💼", "income", user.getId()),
-                new Category(null, "Thưởng / Thêm", "🎁", "income", user.getId())
+                new Category(null, "\u0102n u\u1ED1ng", "\uD83C\uDF5C", "expense", user.getId()),
+                new Category(null, "\u0110i l\u1EA1i", "\uD83D\uDEF5", "expense", user.getId()),
+                new Category(null, "Mua s\u1EAFm", "\uD83D\uDECD\uFE0F", "expense", user.getId()),
+                new Category(null, "Gi\u1EA3i tr\u00ED", "\uD83C\uDFAE", "expense", user.getId()),
+                new Category(null, "L\u01B0\u01A1ng", "\uD83D\uDCBC", "income", user.getId()),
+                new Category(null, "Th\u01B0\u1EDFng / Th\u00EAm", "\uD83C\uDF81", "income", user.getId())
         ));
     }
 

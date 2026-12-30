@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Nationalized;
 
 @Entity
 @Table(name = "categories")
@@ -15,14 +16,17 @@ public class Category {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(columnDefinition = "nvarchar(100)")
-    private String name;     // Tên danh mục (Ăn uống, Lương...)
+    @Nationalized
+    @Column(length = 100, columnDefinition = "nvarchar(100)")
+    private String name;
 
-    @Column(columnDefinition = "nvarchar(20)")
-    private String icon;     // Emoji icon (🍜, 💰...)
+    @Nationalized
+    @Column(length = 20, columnDefinition = "nvarchar(20)")
+    private String icon;
 
-    @Column(columnDefinition = "nvarchar(20)")
-    private String type;     // 'expense' hoặc 'income'
+    @Nationalized
+    @Column(length = 20, columnDefinition = "nvarchar(20)")
+    private String type;
 
     private Long userId;
 }
