@@ -135,8 +135,15 @@ const normalizeJar = (jar) => ({
 
 export const getCategories = () => apiFetch('/categories')
 
+export const getCategoryUsage = () => apiFetch('/categories/usage')
+
 export const addCategory = (category) => apiFetch('/categories', {
   method: 'POST',
+  body: JSON.stringify(category)
+})
+
+export const updateCategory = ({ id, ...category }) => apiFetch(`/categories/${id}`, {
+  method: 'PUT',
   body: JSON.stringify(category)
 })
 
@@ -331,6 +338,8 @@ export const moveJar = ({ id, amount }) => apiFetch(`/finance/jars/${id}/move`, 
   method: 'POST',
   body: JSON.stringify({ amount })
 })
+
+export const getJarAllocations = (id) => apiFetch(`/finance/jars/${id}/allocations`)
 
 export const setMonthlyIncome = (amount) => apiFetch('/finance/monthly-income', {
   method: 'PUT',

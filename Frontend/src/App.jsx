@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Bell,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -20,7 +21,8 @@ import {
   Wallet,
   Zap
 } from 'lucide-react'
-import { AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, getDashboard, isTokenExpired } from './api'
+import { AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, getDashboard, getTransactions, isTokenExpired } from './api'
+import { localDateKey } from './dateUtils'
 import { Dashboard, Transactions, Budgets, Jars } from './pages'
 import QuickAdd from './QuickAdd'
 import AuthPage from './AuthPage'
@@ -41,6 +43,134 @@ function formatTodayVi() {
   const day = String(now.getDate()).padStart(2, '0')
   const month = String(now.getMonth() + 1).padStart(2, '0')
   return `${WEEKDAYS_VI[now.getDay()]}, ${day}/${month}/${now.getFullYear()}`
+}
+
+function NotificationBell() {
+  const [open, setOpen] = useState(false)
+  const { data } = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
+  const { data: txs = [] } = useQuery({ queryKey: ['transactions'], queryFn: getTransactions })
+
+  useEffect(() => {
+    if (!open) return undefined
+    const dismiss = (event) => {
+      if (event.type === 'keydown' && event.key === 'Escape') setOpen(false)
+      if (event.type === 'pointerdown' && !event.target.closest('[data-notif-bell]')) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', dismiss)
+    }
+  }, [open])
+
+  const todayStr = localDateKey()
+  const [ty, tm, td] = todayStr.split('-').map(Number)
+  const todayDate = new Date(ty, tm - 1, td)
+
+  const alerts = []
+  for (const b of data?.budgets || []) {
+    if (b.warning_level === 'exceeded') {
+      alerts.push({
+        id: `b-exc-${b.id}`,
+        tone: 'alert',
+        title: `Vượt hạn mức ${b.category?.name || 'Chi tiêu'}`,
+        detail: `Đã dùng ${b.percent_used}% (${b.period_type === 'daily' ? 'Hôm nay' : 'Tháng này'})`,
+        to: '/budgets'
+      })
+    } else if (b.warning_level === 'warning') {
+      alerts.push({
+        id: `b-warn-${b.id}`,
+        tone: 'amber',
+        title: `Sắp chạm hạn mức ${b.category?.name || 'Chi tiêu'}`,
+        detail: `Đã dùng ${b.percent_used}% (${b.period_type === 'daily' ? 'Hôm nay' : 'Tháng này'})`,
+        to: '/budgets'
+      })
+    }
+  }
+
+  for (const j of data?.jars || []) {
+    if (!j.deadline || (j.target_amount > 0 && j.current_amount >= j.target_amount)) continue
+    const [dy, dm, dd] = j.deadline.split('-').map(Number)
+    if (!dy || !dm || !dd) continue
+    const diffDays = Math.round((new Date(dy, dm - 1, dd) - todayDate) / 86400000)
+    if (diffDays <= 30) {
+      const pct = j.target_amount > 0 ? Math.round((j.current_amount / j.target_amount) * 100) : 0
+      alerts.push({
+        id: `jar-${j.id}`,
+        tone: diffDays < 0 ? 'alert' : 'amber',
+        title: `Hũ "${j.name}" ${diffDays < 0 ? `quá hạn ${Math.abs(diffDays)} ngày` : diffDays === 0 ? 'đến hạn hôm nay' : `còn ${diffDays} ngày`}`,
+        detail: `Tiến độ hiện tại: ${pct}%`,
+        to: '/jars'
+      })
+    }
+  }
+
+  const futureTxs = txs.filter((tx) => typeof tx.date === 'string' && tx.date > todayStr)
+  if (futureTxs.length > 0) {
+    alerts.push({
+      id: 'future-txs',
+      tone: 'sage',
+      title: `Có ${futureTxs.length} giao dịch ngày tương lai`,
+      detail: `Gần nhất vào ngày ${futureTxs[futureTxs.length - 1].date}`,
+      to: '/transactions'
+    })
+  }
+
+  return (
+    <div className="relative" data-notif-bell>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Trung tâm thông báo"
+        aria-expanded={open}
+        className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+      >
+        <Bell className="h-4.5 w-4.5" strokeWidth={2.1} />
+        {alerts.length > 0 && (
+          <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[1.125rem] items-center justify-center rounded-full bg-alert px-1 text-[10px] font-extrabold text-white shadow-sm">
+            {alerts.length > 9 ? '9+' : alerts.length}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-80 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3 text-ink dark:text-gray-100 shadow-2xl animate-modalPop z-50">
+          <div className="flex items-center justify-between px-1 pb-2 border-b border-gray-100 dark:border-gray-800">
+            <span className="text-sm font-extrabold text-ink">Thông báo</span>
+            <span className="text-[11px] font-semibold text-gray-400">{alerts.length} mục</span>
+          </div>
+
+          {alerts.length === 0 ? (
+            <div className="py-6 text-center space-y-1">
+              <CheckCircle2 className="mx-auto h-6 w-6 text-sage" />
+              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                Mọi thứ đều ổn định!
+              </p>
+            </div>
+          ) : (
+            <div className="mt-2 max-h-72 overflow-y-auto space-y-1.5">
+              {alerts.map((a) => (
+                <Link
+                  key={a.id}
+                  to={a.to}
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3 py-2.5 hover:bg-mist/70 dark:hover:bg-gray-800/70 transition-colors"
+                >
+                  <div className={`text-xs font-bold ${
+                    a.tone === 'alert' ? 'text-alert' : a.tone === 'amber' ? 'text-amber' : 'text-sage'
+                  }`}>
+                    {a.title}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-gray-400">{a.detail}</div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function ContentTopBar() {
@@ -90,6 +220,8 @@ function ContentTopBar() {
             <span>Ngân sách ổn định</span>
           </Link>
         ) : null}
+
+        <NotificationBell />
 
         <div className="inline-flex items-center gap-1.5 rounded-xl bg-mist dark:bg-gray-800 px-3 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
           <Calendar className="h-3.5 w-3.5 text-gray-400" strokeWidth={2} />

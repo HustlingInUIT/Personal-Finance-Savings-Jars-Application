@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, KeyRound, RotateCcw, ShieldCheck, Trash2, UserRound, X } from 'lucide-react'
+import { AlertTriangle, KeyRound, RotateCcw, ShieldCheck, Tags, Trash2, UserRound, X } from 'lucide-react'
 import { changePassword, changePin, deleteAccount, getProfile, resetUserData, updateProfile } from '../api'
 import { localDateKey } from '../dateUtils'
 import { useFeedback } from '../Feedback'
+import CategoryManagerTab from './CategoryManagerTab'
 
 export default function ProfileModal({ onClose, onProfileUpdated, onTokenUpdated, onAccountDeleted }) {
   const qc = useQueryClient()
@@ -190,28 +191,39 @@ export default function ProfileModal({ onClose, onProfileUpdated, onTokenUpdated
         </div>
 
         {/* Tab chuyển đổi */}
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-mist dark:bg-gray-800 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-mist dark:bg-gray-800 p-1">
           <button
             type="button"
             onClick={() => setTab('profile')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${
               tab === 'profile' ? 'bg-white dark:bg-gray-900 text-ink shadow-sm' : 'text-gray-500 dark:text-gray-400'
             }`}
           >
-            <UserRound className="h-4 w-4" /> Hồ sơ cá nhân
+            <UserRound className="h-3.5 w-3.5" /> Hồ sơ
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('categories')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${
+              tab === 'categories' ? 'bg-white dark:bg-gray-900 text-ink shadow-sm' : 'text-gray-500 dark:text-gray-400'
+            }`}
+          >
+            <Tags className="h-3.5 w-3.5" /> Danh mục
           </button>
           <button
             type="button"
             onClick={() => setTab('security')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${
               tab === 'security' ? 'bg-white dark:bg-gray-900 text-ink shadow-sm' : 'text-gray-500 dark:text-gray-400'
             }`}
           >
-            <ShieldCheck className="h-4 w-4" /> Bảo mật
+            <ShieldCheck className="h-3.5 w-3.5" /> Bảo mật
           </button>
         </div>
 
-        {tab === 'profile' ? (
+        {tab === 'categories' ? (
+          <CategoryManagerTab />
+        ) : tab === 'profile' ? (
           isLoading ? (
             <p className="py-6 text-center text-sm text-gray-400">Đang tải thông tin tài khoản...</p>
           ) : (

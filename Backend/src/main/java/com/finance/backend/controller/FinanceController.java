@@ -2,12 +2,15 @@ package com.finance.backend.controller;
 
 import com.finance.backend.entity.Budget;
 import com.finance.backend.entity.Category;
+import com.finance.backend.entity.JarAllocation;
 import com.finance.backend.entity.MonthlyIncome;
 import com.finance.backend.entity.SavingsJar;
+import com.finance.backend.entity.Transaction;
 import com.finance.backend.repository.BudgetRepository;
 import com.finance.backend.repository.CategoryRepository;
 import com.finance.backend.repository.JarAllocationRepository;
 import com.finance.backend.repository.SavingsJarRepository;
+import com.finance.backend.repository.TransactionRepository;
 import com.finance.backend.service.WalletBalanceService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -17,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,16 +35,19 @@ public class FinanceController {
     private final CategoryRepository categoryRepository;
     private final SavingsJarRepository jarRepository;
     private final JarAllocationRepository allocationRepository;
+    private final TransactionRepository transactionRepository;
     private final WalletBalanceService walletBalanceService;
     private final Clock clock;
 
     public FinanceController(BudgetRepository budgetRepository, CategoryRepository categoryRepository,
                              SavingsJarRepository jarRepository, JarAllocationRepository allocationRepository,
+                             TransactionRepository transactionRepository,
                              WalletBalanceService walletBalanceService, Clock clock) {
         this.budgetRepository = budgetRepository;
         this.categoryRepository = categoryRepository;
         this.jarRepository = jarRepository;
         this.allocationRepository = allocationRepository;
+        this.transactionRepository = transactionRepository;
         this.walletBalanceService = walletBalanceService;
         this.clock = clock;
     }
@@ -103,6 +110,33 @@ public class FinanceController {
     @GetMapping("/jars")
     public List<SavingsJar> jars(HttpServletRequest request) {
         return jarRepository.findByUserId(authenticatedUserId(request));
+    }
+
+    @GetMapping("/jars/{id}/allocations")
+    public List<Map<String, Object>> jarAllocations(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = authenticatedUserId(request);
+        SavingsJar existing = jarRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hũ không tồn tại."));
+        if (!userId.equals(existing.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem hũ này.");
+        }
+
+        List<JarAllocation> allocations = allocationRepository.findByUserIdAndJarIdOrderByIdDesc(userId, id);
+        Map<Long, Transaction> txMap = new HashMap<>();
+        for (Transaction tx : transactionRepository.findByUserId(userId)) {
+            if (tx.getId() != null) txMap.put(tx.getId(), tx);
+        }
+
+        return allocations.stream().map(a -> {
+            Transaction tx = txMap.get(a.getTransactionId());
+            Map<String, Object> row = new HashMap<>();
+            row.put("id", a.getId());
+            row.put("amount", a.getAmount());
+            row.put("transactionId", a.getTransactionId());
+            row.put("transactionDate", tx != null ? tx.getDate() : null);
+            row.put("transactionNote", tx != null ? tx.getNote() : null);
+            return row;
+        }).toList();
     }
 
     @PostMapping("/jars")

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownToLine, ArrowUpFromLine, CalendarClock, PartyPopper, Pencil, Trash2, Zap } from 'lucide-react'
-import { deleteJar, updateJar } from '../api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowDownToLine, ArrowUpFromLine, CalendarClock, History, PartyPopper, Pencil, Sparkles, Trash2, Zap } from 'lucide-react'
+import { deleteJar, getJarAllocations, updateJar } from '../api'
 import { localDateKey } from '../dateUtils'
 import { useFeedback } from '../Feedback'
 import JarMoveModal from '../JarMoveModal'
@@ -165,16 +165,104 @@ function JarEditModal({ jar, maxAllocationPct, onClose }) {
   )
 }
 
+function JarHistoryModal({ jar, onClose }) {
+  const { data: allocations = [], isLoading } = useQuery({
+    queryKey: ['jar-allocations', jar.id],
+    queryFn: () => getJarAllocations(jar.id)
+  })
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  const totalAutoAllocated = allocations.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 animate-fadeIn"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Lịch sử hũ ${jar.name}`}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 text-ink dark:text-gray-100 space-y-4 shadow-2xl animate-modalPop"
+      >
+        <div className="flex items-start justify-between gap-2 border-b border-gray-100 dark:border-gray-800 pb-3">
+          <div className="min-w-0">
+            <h3 className="font-bold text-lg text-ink truncate">Lịch sử hũ &ldquo;{jar.name}&rdquo;</h3>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Các khoản tự động trích từ thu nhập vào hũ này
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng hộp thoại"
+            className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="rounded-xl bg-mist/60 dark:bg-gray-800/60 px-4 py-3 flex items-center justify-between text-xs">
+          <span className="text-gray-500 dark:text-gray-400">Tổng đã tự động trích</span>
+          <b className="text-sm text-sage tabular-nums">+{vnd(totalAutoAllocated)}</b>
+        </div>
+
+        {isLoading ? (
+          <p className="py-6 text-center text-xs text-gray-400">Đang tải lịch sử phân bổ...</p>
+        ) : allocations.length === 0 ? (
+          <p className="py-6 text-center text-xs text-gray-400">
+            Chưa có khoản tự động trích nào cho hũ này.
+          </p>
+        ) : (
+          <div className="divide-y divide-gray-100 dark:divide-gray-800 rounded-xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+            {allocations.map((row) => (
+              <div key={row.id} className="flex items-center justify-between gap-3 px-4 py-3 bg-white dark:bg-gray-900">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-ink">
+                    {row.transactionNote || 'Thu nhập tự trích'}
+                  </div>
+                  <div className="text-[11px] text-gray-400">
+                    {row.transactionDate || `Giao dịch #${row.transactionId}`}
+                  </div>
+                </div>
+                <span className="shrink-0 text-sm font-extrabold text-sage tabular-nums">
+                  +{vnd(row.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body
+  )
+}
+
 function getDeadlineInfo(deadline) {
   if (!deadline) return null
   const todayStr = localDateKey()
   const [ty, tm, td] = todayStr.split('-').map(Number)
   const [dy, dm, dd] = deadline.split('-').map(Number)
-  if (!dy || !dm || !dd) return { text: `Hạn ${deadline}`, tone: 'muted' }
+  if (!dy || !dm || !dd) return { text: `Hạn ${deadline}`, tone: 'muted', diffDays: null }
   const diffDays = Math.round((new Date(dy, dm - 1, dd) - new Date(ty, tm - 1, td)) / 86400000)
-  if (diffDays > 0) return { text: `Còn ${diffDays} ngày (${deadline})`, tone: diffDays <= 14 ? 'amber' : 'muted' }
-  if (diffDays === 0) return { text: 'Đến hạn hôm nay', tone: 'amber' }
-  return { text: `Quá hạn ${Math.abs(diffDays)} ngày`, tone: 'alert' }
+  if (diffDays > 0) return { text: `Còn ${diffDays} ngày (${deadline})`, tone: diffDays <= 14 ? 'amber' : 'muted', diffDays }
+  if (diffDays === 0) return { text: 'Đến hạn hôm nay', tone: 'amber', diffDays: 0 }
+  return { text: `Quá hạn ${Math.abs(diffDays)} ngày`, tone: 'alert', diffDays }
+}
+
+function getMonthlySuggestion(remainingAmt, diffDays) {
+  if (remainingAmt <= 0 || diffDays === null || diffDays <= 0) return null
+  const monthsLeft = Math.max(1, Math.ceil(diffDays / 30))
+  const perMonth = Math.ceil(remainingAmt / monthsLeft)
+  return { perMonth, monthsLeft }
 }
 
 export default function JarCard({ j, otherAllocatedPct = 0 }) {
@@ -182,6 +270,7 @@ export default function JarCard({ j, otherAllocatedPct = 0 }) {
   const { toast, confirmDialog } = useFeedback()
   const [moveMode, setMoveMode] = useState(null)
   const [editing, setEditing] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
 
   const currentAmt = Number(j.current_amount) || 0
   const targetAmt = Number(j.target_amount) || 0
@@ -189,6 +278,7 @@ export default function JarCard({ j, otherAllocatedPct = 0 }) {
   const pct = targetAmt > 0 ? Math.round((currentAmt / targetAmt) * 100) : 0
   const isCompleted = targetAmt > 0 && currentAmt >= targetAmt
   const deadlineInfo = getDeadlineInfo(j.deadline)
+  const monthlySuggestion = !isCompleted ? getMonthlySuggestion(remainingAmt, deadlineInfo?.diffDays ?? null) : null
   const maxAllocationPct = Math.max(0, 100 - otherAllocatedPct)
 
   const delM = useMutation({
@@ -236,6 +326,15 @@ export default function JarCard({ j, otherAllocatedPct = 0 }) {
               }`}>
                 {pct}%
               </span>
+              <button
+                type="button"
+                onClick={() => setShowHistory(true)}
+                aria-label={`Lịch sử hũ ${j.name}`}
+                title="Xem lịch sử tự trích"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
+              >
+                <History className="h-3.5 w-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -289,6 +388,14 @@ export default function JarCard({ j, otherAllocatedPct = 0 }) {
                 <span>Tự động trích {j.allocation_percentage}% khi có thu nhập</span>
               </div>
             )}
+            {monthlySuggestion && (
+              <div className="flex items-center gap-1 text-amber font-semibold text-[11px]">
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Gợi ý: tiết kiệm thêm <b className="tabular-nums">{vnd(monthlySuggestion.perMonth)}/tháng</b> để kịp hạn
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -318,6 +425,12 @@ export default function JarCard({ j, otherAllocatedPct = 0 }) {
           jar={j}
           maxAllocationPct={maxAllocationPct}
           onClose={() => setEditing(false)}
+        />
+      )}
+      {showHistory && (
+        <JarHistoryModal
+          jar={j}
+          onClose={() => setShowHistory(false)}
         />
       )}
     </>
