@@ -9,13 +9,14 @@ import {
   deleteTransaction, 
   getJars, 
   createJar, 
-  moveJar, 
   addBudget,
   addCategory,
   deleteCategory,
   setMonthlyIncome
 } from './api'
 import SpendingAnalytics from './SpendingAnalytics'
+import JarMoveModal from './JarMoveModal'
+import { useFeedback } from './Feedback'
 
 const vnd = (n) => (n || 0).toLocaleString('vi-VN') + ' đ'
 const colorMap = { ok: 'bg-sage', warning: 'bg-amber', exceeded: 'bg-alert' }
@@ -70,44 +71,52 @@ function BudgetList({ items, filterPeriod = 'all' }) {
 }
 
 function JarCard({ j }) {
-  const qc = useQueryClient()
+  const [moveMode, setMoveMode] = useState(null) // 'deposit' | 'withdraw' | null
   const pct = j.target_amount > 0 ? Math.round((j.current_amount / j.target_amount) * 100) : 0
-  const m = useMutation({ mutationFn: moveJar, onSuccess: () => qc.invalidateQueries() })
-
-  const ask = (sign) => {
-    const action = sign > 0 ? 'Nạp' : 'Rút'
-    const input = prompt(`[${j.name}]\nNhập số tiền muốn ${action.toLowerCase()} (VNĐ):`)
-    if (!input) return
-    const val = Number(input.replace(/\D/g, ''))
-    if (val > 0) m.mutate({ id: j.id, amount: sign * val })
-  }
 
   return (
-    <Card className="flex flex-col justify-between space-y-3">
-      <div className="space-y-2">
-        <div className="flex justify-between items-start">
-          <h4 className="font-bold text-ink text-base">{j.name}</h4>
-          <span className="text-xs font-bold bg-sage/10 text-sage px-2 py-1 rounded-lg">{pct}%</span>
+    <>
+      <Card className="flex flex-col justify-between space-y-3">
+        <div className="space-y-2">
+          <div className="flex justify-between items-start gap-2">
+            <h4 className="font-bold text-ink text-base">{j.name}</h4>
+            <span className="shrink-0 text-xs font-bold bg-sage/10 text-sage px-2 py-1 rounded-lg">{pct}%</span>
+          </div>
+          <Bar pct={pct} cls="bg-sage" />
+          <div className="text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
+            <div>Đã tích lũy: <b className="text-ink">{vnd(j.current_amount)}</b> / {vnd(j.target_amount)}</div>
+            {j.deadline && <div>Hạn hoàn thành: {j.deadline}</div>}
+            {j.allocation_percentage > 0 && (
+              <div className="text-sage font-medium">⚡ Tự động trích {j.allocation_percentage}% khi có thu nhập</div>
+            )}
+          </div>
         </div>
-        <Bar pct={pct} cls="bg-sage" />
-        <div className="text-xs text-gray-500 space-y-0.5">
-          <div>Đã tích lũy: <b className="text-ink">{vnd(j.current_amount)}</b> / {vnd(j.target_amount)}</div>
-          {j.deadline && <div>Hạn hoàn thành: {j.deadline}</div>}
-          {j.allocation_percentage > 0 && (
-            <div className="text-sage font-medium">⚡ Tự động trích {j.allocation_percentage}% khi có thu nhập</div>
-          )}
+        <div className="flex gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <button
+            type="button"
+            onClick={() => setMoveMode('deposit')}
+            className="flex-1 py-2 rounded-xl bg-sage hover:bg-sage/90 text-white font-bold text-xs transition-all cursor-pointer"
+          >
+            + Nạp tiền
+          </button>
+          <button
+            type="button"
+            onClick={() => setMoveMode('withdraw')}
+            className="flex-1 py-2 rounded-xl bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink font-bold text-xs transition-all cursor-pointer"
+          >
+            - Rút tiền
+          </button>
         </div>
-      </div>
-      <div className="flex gap-2 pt-2 border-t border-gray-50 dark:border-gray-800">
-        <button onClick={() => ask(1)} className="flex-1 py-1.5 rounded-xl bg-sage hover:bg-sage/90 text-white font-medium text-xs transition-all">
-          + Nạp tiền
-        </button>
-        <button onClick={() => ask(-1)} className="flex-1 py-1.5 rounded-xl bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink font-medium text-xs transition-all">
-          - Rút tiền
-        </button>
-      </div>
-      {m.error && <p className="text-alert text-xs font-medium">{m.error.message}</p>}
-    </Card>
+      </Card>
+
+      {moveMode && (
+        <JarMoveModal
+          jar={j}
+          initialMode={moveMode}
+          onClose={() => setMoveMode(null)}
+        />
+      )}
+    </>
   )
 }
 
@@ -314,9 +323,17 @@ export function Dashboard() {
 // TRANSACTIONS PAGE
 export function Transactions() {
   const qc = useQueryClient()
+  const { toast, confirmDialog } = useFeedback()
   const { data: txs = [] } = useQuery({ queryKey: ['transactions'], queryFn: getTransactions })
   const { data: cats = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories })
-  const del = useMutation({ mutationFn: deleteTransaction, onSuccess: () => qc.invalidateQueries() })
+  const del = useMutation({
+    mutationFn: deleteTransaction,
+    onSuccess: () => {
+      qc.invalidateQueries()
+      toast.success('Đã xóa giao dịch.')
+    },
+    onError: (err) => toast.error(err.message)
+  })
 
   if (!txs.length) return <Card className="text-center py-8 text-gray-400">Chưa có giao dịch nào được ghi chép.</Card>
 
@@ -340,14 +357,19 @@ export function Transactions() {
                 {isIncome ? '+' : '-'}{vnd(t.amount)}
               </span>
               <button
+                type="button"
                 aria-label="Xóa giao dịch"
-                onClick={() => {
-                  const msg = isIncome
-                    ? 'Xóa khoản thu nhập này sẽ hoàn tác số tiền đã cộng vào thu nhập khả dụng và rút lại phần đã tự trích vào các hũ. Bạn có chắc muốn xóa?'
-                    : 'Bạn có chắc muốn xóa giao dịch này?'
-                  if (confirm(msg)) del.mutate(t.id)
+                onClick={async () => {
+                  const ok = await confirmDialog({
+                    title: isIncome ? 'Xóa giao dịch thu nhập?' : 'Xóa giao dịch chi tiêu?',
+                    message: isIncome
+                      ? 'Khoản thu này sẽ bị xóa, đồng thời hoàn tác số tiền đã cộng vào thu nhập khả dụng và rút lại phần đã tự trích vào các hũ.'
+                      : `Bạn có chắc muốn xóa khoản chi "${t.note || c?.name || 'Giao dịch'}" (${vnd(t.amount)})?`,
+                    confirmLabel: 'Xóa giao dịch'
+                  })
+                  if (ok) del.mutate(t.id)
                 }}
-                className="text-gray-300 hover:text-alert p-1 transition-all"
+                className="text-gray-300 dark:text-gray-600 hover:text-alert p-1 transition-all cursor-pointer"
               >
                 ✕
               </button>
@@ -362,6 +384,7 @@ export function Transactions() {
 // BUDGETS PAGE
 export function Budgets() {
   const qc = useQueryClient()
+  const { toast, confirmDialog } = useFeedback()
   const { data } = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
   const { data: cats = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories })
   
@@ -377,7 +400,9 @@ export function Budgets() {
     onSuccess: () => {
       qc.invalidateQueries()
       setF({ category_id: '', limit_amount: '', period_type: 'daily' })
-    }
+      toast.success('Đã lưu hạn mức ngân sách!')
+    },
+    onError: (err) => toast.error(err.message)
   })
 
   const [monthlyIncomeInput, setMonthlyIncomeInput] = useState('')
@@ -386,8 +411,9 @@ export function Budgets() {
     onSuccess: () => {
       qc.invalidateQueries()
       setMonthlyIncomeInput('')
-      alert('Đã điều chỉnh thu nhập khả dụng tháng này!')
-    }
+      toast.success('Đã điều chỉnh thu nhập khả dụng tháng này!')
+    },
+    onError: (err) => toast.error(err.message)
   })
 
   // Mutation thêm danh mục
@@ -397,13 +423,18 @@ export function Budgets() {
       qc.invalidateQueries()
       setNewCat({ name: '', icon: '📌', type: 'expense' })
       setShowAddCat(false)
-    }
+      toast.success('Đã tạo danh mục mới!')
+    },
+    onError: (err) => toast.error(err.message)
   })
 
   const delCatM = useMutation({
     mutationFn: deleteCategory,
-    onSuccess: () => qc.invalidateQueries(),
-    onError: (err) => alert(err.message)
+    onSuccess: () => {
+      qc.invalidateQueries()
+      toast.success('Đã xóa danh mục.')
+    },
+    onError: (err) => toast.error(err.message)
   })
 
   const expenseCats = cats.filter(c => c.type === 'expense')
@@ -432,11 +463,17 @@ export function Budgets() {
                   <span>{c.icon}</span>
                   <span>{c.name}</span>
                   <span className="text-[10px] opacity-50">({c.type === 'expense' ? 'Chi' : 'Thu'})</span>
-                  <button 
-                    onClick={() => {
-                      if (confirm(`Xóa danh mục "${c.name}"?`)) delCatM.mutate(c.id)
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await confirmDialog({
+                        title: `Xóa danh mục "${c.name}"?`,
+                        message: 'Danh mục này sẽ bị xóa khỏi danh sách lựa chọn của bạn.',
+                        confirmLabel: 'Xóa danh mục'
+                      })
+                      if (ok) delCatM.mutate(c.id)
                     }}
-                    className="ml-1 text-gray-400 hover:text-alert font-bold"
+                    className="ml-1 text-gray-400 hover:text-alert font-bold cursor-pointer"
                   >
                     ✕
                   </button>
@@ -571,6 +608,7 @@ export function Budgets() {
 // JARS PAGE
 export function Jars() {
   const qc = useQueryClient()
+  const { toast } = useFeedback()
   const { data: jars = [] } = useQuery({ queryKey: ['jars'], queryFn: getJars })
   
   const [f, setF] = useState({ name: '', target_amount: '', allocation_percentage: 0, deadline: '' })
@@ -580,6 +618,7 @@ export function Jars() {
     onSuccess: () => {
       qc.invalidateQueries()
       setF({ name: '', target_amount: '', allocation_percentage: 0, deadline: '' })
+      toast.success('Đã tạo hũ tiết kiệm mới!')
     }
   })
 

@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addTransaction, getCategories } from './api'
 import { localDateKey } from './dateUtils'
+import { useFeedback } from './Feedback'
 
 const QUICK_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000]
 
 export default function QuickAdd({ onClose }) {
   const qc = useQueryClient()
+  const { toast } = useFeedback()
   const { data: cats = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories })
 
   const [type, setType] = useState('expense')
@@ -30,6 +32,11 @@ export default function QuickAdd({ onClose }) {
     mutationFn: addTransaction,
     onSuccess: () => {
       qc.invalidateQueries()
+      toast.success(
+        type === 'income'
+          ? 'Đã ghi nhận khoản thu & cập nhật số dư!'
+          : 'Đã lưu khoản chi tiêu mới!'
+      )
       onClose()
     }
   })
