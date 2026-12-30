@@ -80,6 +80,13 @@ export default function BudgetsPage() {
   const budgets = data?.budgets || []
   const dailyCount = budgets.filter((b) => b.period_type === 'daily').length
   const monthlyCount = budgets.filter((b) => b.period_type === 'monthly').length
+  const visibleBudgets = tab === 'all' ? budgets : budgets.filter((b) => b.period_type === tab)
+  const totalLimit = visibleBudgets.reduce((sum, b) => sum + (Number(b.limit_amount) || 0), 0)
+  const totalSpent = visibleBudgets.reduce((sum, b) => sum + (Number(b.spent) || 0), 0)
+  const totalRemaining = totalLimit - totalSpent
+  const alertCount = visibleBudgets.filter(
+    (b) => b.warning_level === 'exceeded' || b.warning_level === 'warning'
+  ).length
 
   return (
     <div className="grid gap-6 xl:grid-cols-[360px_1fr] items-start">
@@ -263,8 +270,53 @@ export default function BudgetsPage() {
         </Card>
       </aside>
 
-      {/* Cột phải: Bộ lọc Kỳ & Lưới hạn mức 2–3 cột */}
+      {/* Cột phải: Thống kê 3 thẻ + Bộ lọc Kỳ & Lưới hạn mức 2–3 cột */}
       <div className="space-y-4 min-w-0">
+        {budgets.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Card className="p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase text-gray-400">Tổng hạn mức</div>
+                <div className="mt-1 text-base sm:text-lg font-extrabold text-ink tabular-nums truncate">
+                  {vnd(totalLimit)}
+                </div>
+              </div>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg" aria-hidden="true">🎯</span>
+            </Card>
+            <Card className="p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase text-gray-400">Đã chi trong kỳ</div>
+                <div className="mt-1 text-base sm:text-lg font-extrabold text-alert tabular-nums truncate">
+                  {vnd(totalSpent)}
+                </div>
+              </div>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alert/10 text-lg" aria-hidden="true">💸</span>
+            </Card>
+            <Card className="p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase text-gray-400">
+                  {alertCount > 0 ? `Còn lại · ${alertCount} cảnh báo` : 'Còn lại'}
+                </div>
+                <div
+                  className={`mt-1 text-base sm:text-lg font-extrabold tabular-nums truncate ${
+                    totalRemaining < 0 ? 'text-alert' : 'text-sage'
+                  }`}
+                >
+                  {totalRemaining < 0 ? `-${vnd(Math.abs(totalRemaining))}` : vnd(totalRemaining)}
+                </div>
+              </div>
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${
+                  alertCount > 0 ? 'bg-amber/15' : 'bg-sage/10'
+                }`}
+                aria-hidden="true"
+              >
+                {alertCount > 0 ? '⚠️' : '✅'}
+              </span>
+            </Card>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2">
           {[
             ['all', `Tất cả (${budgets.length})`],

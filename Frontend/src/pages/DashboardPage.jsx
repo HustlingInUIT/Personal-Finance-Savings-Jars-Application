@@ -269,7 +269,17 @@ export default function DashboardPage() {
                           {c?.icon || (isIncome ? '💰' : '💸')}
                         </span>
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-bold text-ink">{t.note || c?.name || 'Giao dịch'}</div>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="truncate text-sm font-bold text-ink">{t.note || c?.name || 'Giao dịch'}</span>
+                            {t.date > todayStr && (
+                              <span
+                                className="shrink-0 rounded-full bg-amber/15 px-1.5 py-0.5 text-[10px] font-bold text-amber"
+                                title="Ngày lớn hơn hôm nay nên chưa tính vào thống kê tháng hiện tại"
+                              >
+                                Tương lai
+                              </span>
+                            )}
+                          </div>
                           <div className="truncate text-[11px] text-gray-400">{t.date} · {c?.name || 'Khác'}</div>
                         </div>
                       </div>

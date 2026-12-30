@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createJar, getJars } from '../api'
 import { useFeedback } from '../Feedback'
 import JarCard from '../components/JarCard'
-import { Card } from '../components/ui'
+import { Bar, Card, vnd } from '../components/ui'
 
 export default function JarsPage() {
   const qc = useQueryClient()
@@ -23,6 +23,9 @@ export default function JarsPage() {
 
   const totalAllocatedPct = jars.reduce((sum, jar) => sum + (Number(jar.allocation_percentage) || 0), 0)
   const remainingPct = Math.max(0, 100 - totalAllocatedPct)
+  const totalSaved = jars.reduce((sum, jar) => sum + (Number(jar.current_amount) || 0), 0)
+  const totalTarget = jars.reduce((sum, jar) => sum + (Number(jar.target_amount) || 0), 0)
+  const overallPct = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0
 
   return (
     <div className="grid gap-6 xl:grid-cols-[310px_1fr] items-start">
@@ -91,8 +94,41 @@ export default function JarsPage() {
         </Card>
       </aside>
 
-      {/* Lưới thẻ hũ 3 cột trên màn hình rộng */}
-      <div className="min-w-0">
+      {/* Cột phải: Thống kê 3 thẻ + Lưới thẻ hũ 3 cột trên màn hình rộng */}
+      <div className="space-y-5 min-w-0">
+        {jars.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Card className="p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase text-gray-400">Tổng đã tích lũy</div>
+                <div className="mt-1 text-base sm:text-lg font-extrabold text-amber tabular-nums truncate">
+                  {vnd(totalSaved)}
+                </div>
+              </div>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber/15 text-lg" aria-hidden="true">🏺</span>
+            </Card>
+            <Card className="p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase text-gray-400">Tổng mục tiêu</div>
+                <div className="mt-1 text-base sm:text-lg font-extrabold text-ink tabular-nums truncate">
+                  {vnd(totalTarget)}
+                </div>
+              </div>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg" aria-hidden="true">🎯</span>
+            </Card>
+            <Card className="p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase text-gray-400">Tiến độ chung</span>
+                <span className="text-sm font-extrabold text-sage tabular-nums">{overallPct}%</span>
+              </div>
+              <Bar pct={overallPct} cls="bg-sage" />
+              <div className="text-[11px] text-gray-400">
+                {jars.length} hũ · tự trích {totalAllocatedPct}% thu nhập
+              </div>
+            </Card>
+          </div>
+        )}
+
         {isLoading ? (
           <Card className="py-10 text-center text-sm text-gray-400">Đang tải danh sách hũ tiết kiệm...</Card>
         ) : jars.length > 0 ? (
