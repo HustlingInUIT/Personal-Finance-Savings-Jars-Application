@@ -3,9 +3,23 @@ import { getSmartSpendingSummary as buildSmartSpendingSummary } from './spending
 
 const API_URL = 'http://localhost:8080/api'
 
+export const AUTH_STORAGE_KEY = 'fintrack_authenticated_user'
+export const UNAUTHORIZED_EVENT = 'fintrack:unauthorized'
+
+// Kiểm tra hạn token (exp trong payload JWT) phía client
+export const isTokenExpired = (token) => {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const { exp } = JSON.parse(atob(payload))
+    return typeof exp !== 'number' || Date.now() / 1000 >= exp
+  } catch {
+    return true
+  }
+}
+
 const getAuthHeaders = () => {
   try {
-    const account = JSON.parse(localStorage.getItem('fintrack_authenticated_user') || 'null')
+    const account = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null')
     return {
       'Content-Type': 'application/json',
       ...(account?.token ? { Authorization: `Bearer ${account.token}` } : {})
@@ -22,7 +36,19 @@ const apiFetch = async (path, options = {}) => {
   })
   if (response.status === 204) return null
   const data = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.message || 'Không thể truy cập dữ liệu tài chính.')
+  if (response.status === 401) {
+    // Token hết hạn / không hợp lệ: xóa phiên và báo App đăng xuất
+    localStorage.removeItem(AUTH_STORAGE_KEY)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    const error = new Error(data?.message || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    error.status = 401
+    throw error
+  }
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Không thể truy cập dữ liệu tài chính.')
+    error.status = response.status
+    throw error
+  }
   return data
 }
 
@@ -65,7 +91,7 @@ const defaultDb = {
 
 const getAccountScope = () => {
   try {
-    const account = JSON.parse(localStorage.getItem('fintrack_authenticated_user') || 'null')
+    const account = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null')
     return account?.id ? `user_${account.id}` : account?.username || 'guest'
   } catch {
     return 'guest'
@@ -134,8 +160,9 @@ export const getSmartSpendingSummary = async ({ period = 'month', selectedDate =
         todayDate
       })
     }
-  } catch {
-    // Fall back to local data in offline/test environments.
+  } catch (error) {
+    // Hết phiên thì không hiển thị dữ liệu mẫu; chỉ fallback khi offline/test.
+    if (error?.status === 401) throw error
   }
 
   const db = loadDb()
@@ -284,8 +311,9 @@ export const getDashboard = async () => {
         structuredYears
       }
     }
-  } catch {
-    // Fall back to local data when the backend is unavailable.
+  } catch (error) {
+    // Hết phiên thì không hiển thị dữ liệu mẫu; chỉ fallback khi backend không truy cập được.
+    if (error?.status === 401) throw error
   }
 
   const db = loadDb()

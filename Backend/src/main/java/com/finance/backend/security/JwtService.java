@@ -2,22 +2,67 @@ package com.finance.backend.security;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public final class JwtService {
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
+    private static final int MIN_SECRET_LENGTH = 32;
+
     private final byte[] secret;
 
-    public JwtService() {
-        String configured = System.getenv("APP_AUTH_SECRET");
-        String secretText = configured == null || configured.isBlank()
-                ? UUID.randomUUID().toString()
-                : configured;
-        this.secret = secretText.getBytes(StandardCharsets.UTF_8);
+    /**
+     * Thứ tự ưu tiên lấy secret:
+     * 1. Property app.auth.secret (map từ biến môi trường APP_AUTH_SECRET).
+     * 2. File secret cục bộ (mặc định ".auth-secret") — tự tạo ở lần chạy đầu,
+     *    giúp token không bị vô hiệu sau mỗi lần restart khi dev.
+     */
+    public JwtService(@Value("${app.auth.secret:}") String configuredSecret,
+                      @Value("${app.auth.secret-file:.auth-secret}") String secretFile) {
+        this.secret = resolveSecret(configuredSecret, secretFile).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String resolveSecret(String configured, String secretFile) {
+        if (configured != null && !configured.isBlank()) {
+            if (configured.length() < MIN_SECRET_LENGTH) {
+                log.warn("APP_AUTH_SECRET ngắn hơn {} ký tự — nên dùng secret dài hơn.", MIN_SECRET_LENGTH);
+            }
+            return configured;
+        }
+
+        Path path = Path.of(secretFile);
+        try {
+            if (Files.exists(path)) {
+                String saved = Files.readString(path, StandardCharsets.UTF_8).trim();
+                if (!saved.isEmpty()) return saved;
+            }
+            String generated = generateSecret();
+            Files.writeString(path, generated, StandardCharsets.UTF_8);
+            log.warn("Chưa cấu hình APP_AUTH_SECRET. Đã tạo secret mới và lưu tại {}. "
+                    + "Môi trường production nên đặt biến APP_AUTH_SECRET.", path.toAbsolutePath());
+            return generated;
+        } catch (IOException ex) {
+            log.error("Không thể đọc/ghi file secret {} — dùng secret tạm thời, "
+                    + "token sẽ mất hiệu lực khi restart.", path.toAbsolutePath(), ex);
+            return generateSecret();
+        }
+    }
+
+    private static String generateSecret() {
+        byte[] random = new byte[48];
+        new SecureRandom().nextBytes(random);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
     }
 
     public String createToken(Long userId, String username) {

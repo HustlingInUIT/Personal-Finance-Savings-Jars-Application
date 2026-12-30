@@ -2,6 +2,8 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, Route, Routes } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, isTokenExpired } from './api'
 import { Dashboard, Transactions, Budgets, Jars } from './pages'
 import QuickAdd from './QuickAdd'
 import AuthPage from './AuthPage'
@@ -200,14 +202,35 @@ function readPreferences() {
 }
 
 export default function App() {
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [authNotice, setAuthNotice] = useState('')
   const [authenticatedUser, setAuthenticatedUser] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('fintrack_authenticated_user') || 'null')
+      const saved = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null')
+      if (saved && (!saved.token || isTokenExpired(saved.token))) {
+        localStorage.removeItem(AUTH_STORAGE_KEY)
+        return null
+      }
+      return saved
     } catch {
       return null
     }
   })
+
+  // Backend trả 401 (token hết hạn / sai secret) -> tự đăng xuất
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setAuthenticatedUser((current) => {
+        if (current) setAuthNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+        return null
+      })
+      setOpen(false)
+      queryClient.clear()
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+  }, [queryClient])
   const [showPersonalize, setShowPersonalize] = useState(false)
   const [preferences, setPreferences] = useState(readPreferences)
   const [uploadError, setUploadError] = useState('')
@@ -424,17 +447,21 @@ export default function App() {
   }
 
   const handleAuthenticated = (user) => {
-    localStorage.setItem('fintrack_authenticated_user', JSON.stringify(user))
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user))
+    queryClient.clear()
+    setAuthNotice('')
     setAuthenticatedUser(user)
   }
 
   const handleLogout = () => {
-    localStorage.removeItem('fintrack_authenticated_user')
+    localStorage.removeItem(AUTH_STORAGE_KEY)
+    queryClient.clear()
+    setAuthNotice('')
     setAuthenticatedUser(null)
   }
 
   if (!authenticatedUser) {
-    return <AuthPage onAuthenticated={handleAuthenticated} />
+    return <AuthPage onAuthenticated={handleAuthenticated} initialError={authNotice} />
   }
 
   const activeOptionsEffect = effectOptionsMenu?.id === 'custom'

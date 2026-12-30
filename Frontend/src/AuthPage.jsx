@@ -13,10 +13,10 @@ async function authRequest(path, body) {
   return data
 }
 
-export default function AuthPage({ onAuthenticated }) {
+export default function AuthPage({ onAuthenticated, initialError = '' }) {
   const [mode, setMode] = useState('login')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
   const [success, setSuccess] = useState('')
   const [login, setLogin] = useState({ username: '', password: '' })
   const [register, setRegister] = useState({
