@@ -76,7 +76,7 @@ function BudgetList({ items, filterPeriod = 'all' }) {
             </span>
           </div>
           <div className="flex justify-between text-xs text-gray-500 font-medium">
-            <span>Đã dùng: {vnd(b.spent)}</span>
+            <span>Đã dùng{b.period_label ? ` (${b.period_type === 'daily' ? 'hôm nay' : b.period_label.toLowerCase()})` : ''}: {vnd(b.spent)}</span>
             <span>Hạn mức: {vnd(b.limit_amount)}</span>
           </div>
           <Bar pct={b.percent_used} cls={colorMap[b.warning_level]} />

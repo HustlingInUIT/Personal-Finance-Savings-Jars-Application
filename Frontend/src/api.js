@@ -1,5 +1,6 @@
 // api.js
 import { getSmartSpendingSummary as buildSmartSpendingSummary } from './spendingSummary.js'
+import { computeBudgetUsage } from './budgetUsage.js'
 
 const API_URL = 'http://localhost:8080/api'
 
@@ -271,23 +272,16 @@ export const getDashboard = async () => {
 
       const monthlyIncomeAmount = Number(monthlyIncome?.amount || 0)
       const savingsJarTotal = jars.reduce((total, jar) => total + Number(jar.currentAmount || 0), 0)
-      const normalizedBudgets = budgets.map((budget) => {
-        const category = categories.find((item) => item.id === budget.categoryId)
-        const spent = expenseTransactions
-          .filter((transaction) => transaction.category_id === budget.categoryId)
-          .reduce((total, transaction) => total + transaction.amount, 0)
-        const percentUsed = budget.limitAmount > 0 ? Math.round((spent / budget.limitAmount) * 100) : 0
-        return {
+      const normalizedBudgets = computeBudgetUsage({
+        budgets: budgets.map((budget) => ({
           id: budget.id,
           category_id: budget.categoryId,
           limit_amount: budget.limitAmount,
-          period_type: budget.periodType,
-          category,
-          spent,
-          percent_used: percentUsed,
-          warning_level: percentUsed >= 100 ? 'exceeded' : percentUsed >= 80 ? 'warning' : 'ok',
-          is_exceeded: spent > budget.limitAmount
-        }
+          period_type: budget.periodType
+        })),
+        transactions: expenseTransactions,
+        categories,
+        todayDate: todayStr
       })
 
       return {
@@ -349,20 +343,11 @@ export const getDashboard = async () => {
       totalIncome: fallbackMonthlyIncome,
       netSavings: fallbackMonthlyIncome
     },
-    budgets: (db.budgets || []).map((budget) => {
-      const category = db.categories.find((item) => item.id === budget.category_id)
-      const spent = expenseTransactions
-        .filter((transaction) => transaction.category_id === budget.category_id)
-        .reduce((total, transaction) => total + transaction.amount, 0)
-      const percentUsed = budget.limit_amount > 0 ? Math.round((spent / budget.limit_amount) * 100) : 0
-      return {
-        ...budget,
-        category,
-        spent,
-        percent_used: percentUsed,
-        warning_level: percentUsed >= 100 ? 'exceeded' : percentUsed >= 80 ? 'warning' : 'ok',
-        is_exceeded: spent > budget.limit_amount
-      }
+    budgets: computeBudgetUsage({
+      budgets: db.budgets || [],
+      transactions: expenseTransactions,
+      categories: db.categories,
+      todayDate: todayStr
     }),
     jars: db.jars || [],
     spendingToday,

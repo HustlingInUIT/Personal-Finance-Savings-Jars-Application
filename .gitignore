@@ -31,6 +31,10 @@ Frontend/node_modules/
 Frontend/dist/
 Frontend/coverage/
 Frontend/.vite/
+Frontend/**/*.test.js
+Frontend/**/*.test.jsx
+Frontend/**/*.spec.js
+Frontend/**/*.spec.jsx
 Frontend/npm-debug.log*
 Frontend/yarn-debug.log*
 Frontend/yarn-error.log*
