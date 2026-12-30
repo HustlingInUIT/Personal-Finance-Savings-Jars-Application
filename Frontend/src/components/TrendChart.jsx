@@ -1,0 +1,110 @@
+import { useMemo } from 'react'
+import { Card, vnd } from './ui'
+
+const compact = (n) => {
+  const v = Math.abs(Number(n) || 0)
+  if (v >= 1e9) return `${(v / 1e9).toFixed(1).replace(/\.0$/, '')} tỷ`
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1).replace(/\.0$/, '')} tr`
+  if (v >= 1e3) return `${Math.round(v / 1e3)}k`
+  return String(v)
+}
+
+function lastMonths(count, todayStr) {
+  const year = Number(todayStr.slice(0, 4))
+  const month = Number(todayStr.slice(5, 7))
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(year, month - 1 - (count - 1 - index), 1)
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    return { key, label: `T${date.getMonth() + 1}`, income: 0, expense: 0 }
+  })
+}
+
+export default function TrendChart({ transactions = [], todayStr, months = 6 }) {
+  const data = useMemo(() => {
+    const buckets = lastMonths(months, todayStr)
+    const byKey = new Map(buckets.map((bucket) => [bucket.key, bucket]))
+    for (const tx of transactions) {
+      if (typeof tx.date !== 'string') continue
+      const bucket = byKey.get(tx.date.slice(0, 7))
+      if (!bucket) continue
+      const amount = Number(tx.amount) || 0
+      if (tx.type === 'income') bucket.income += amount
+      else if (tx.type === 'expense') bucket.expense += amount
+    }
+    return buckets
+  }, [transactions, todayStr, months])
+
+  const max = Math.max(1, ...data.flatMap((bucket) => [bucket.income, bucket.expense]))
+  const totalIncome = data.reduce((sum, bucket) => sum + bucket.income, 0)
+  const totalExpense = data.reduce((sum, bucket) => sum + bucket.expense, 0)
+  const hasData = totalIncome > 0 || totalExpense > 0
+  const currentKey = todayStr.slice(0, 7)
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-2 font-bold text-ink dark:text-gray-100">
+            <span aria-hidden="true">📈</span> Thu – Chi {months} tháng gần nhất
+          </h3>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            Thu <b className="text-sage">{vnd(totalIncome)}</b> · Chi <b className="text-alert">{vnd(totalExpense)}</b>
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+          <span className="flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-sage" /> Thu</span>
+          <span className="flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-alert" /> Chi</span>
+        </div>
+      </div>
+
+      {hasData ? (
+        <div className="mt-5 grid h-52 gap-2" style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}>
+          {data.map((bucket) => {
+            const isCurrent = bucket.key === currentKey
+            return (
+              <div key={bucket.key} className="flex min-w-0 flex-col">
+                <div className="flex flex-1 items-end justify-center gap-1 sm:gap-1.5">
+                  <div
+                    className="flex h-full w-1/2 max-w-7 flex-col justify-end"
+                    title={`${bucket.label}: Thu ${vnd(bucket.income)}`}
+                  >
+                    {bucket.income > 0 && (
+                      <span className="mb-0.5 truncate text-center text-[10px] font-bold text-sage">{compact(bucket.income)}</span>
+                    )}
+                    <div
+                      className="w-full rounded-t-md bg-sage transition-all duration-300"
+                      style={{ height: `${Math.max((bucket.income / max) * 78, bucket.income > 0 ? 3 : 0)}%` }}
+                    />
+                  </div>
+                  <div
+                    className="flex h-full w-1/2 max-w-7 flex-col justify-end"
+                    title={`${bucket.label}: Chi ${vnd(bucket.expense)}`}
+                  >
+                    {bucket.expense > 0 && (
+                      <span className="mb-0.5 truncate text-center text-[10px] font-bold text-alert">{compact(bucket.expense)}</span>
+                    )}
+                    <div
+                      className="w-full rounded-t-md bg-alert transition-all duration-300"
+                      style={{ height: `${Math.max((bucket.expense / max) * 78, bucket.expense > 0 ? 3 : 0)}%` }}
+                    />
+                  </div>
+                </div>
+                <div
+                  className={`mt-2 border-t border-gray-100 pt-1.5 text-center text-[11px] font-bold dark:border-gray-800 ${
+                    isCurrent ? 'text-sage' : 'text-gray-400'
+                  }`}
+                >
+                  {bucket.label}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <p className="mt-6 py-10 text-center text-sm text-gray-400">
+          Chưa có dữ liệu thu chi trong {months} tháng gần đây.
+        </p>
+      )}
+    </Card>
+  )
+}

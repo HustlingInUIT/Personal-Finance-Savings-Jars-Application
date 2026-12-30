@@ -1,101 +1,141 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { getDashboard } from '../api'
+import { getCategories, getDashboard, getTransactions } from '../api'
+import { localDateKey } from '../dateUtils'
 import SpendingAnalytics from '../SpendingAnalytics'
+import TrendChart from '../components/TrendChart'
 import { Bar, Card, colorMap, vnd } from '../components/ui'
 
+const signed = (n) => `${n < 0 ? '-' : ''}${vnd(Math.abs(n))}`
+
+function previousMonthKey(todayStr) {
+  const date = new Date(Number(todayStr.slice(0, 4)), Number(todayStr.slice(5, 7)) - 2, 1)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+function KpiCard({ label, icon, value, valueClass = '', children }) {
+  return (
+    <Card className="p-4 flex flex-col justify-between">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">{label}</span>
+        <span className="text-base" aria-hidden="true">{icon}</span>
+      </div>
+      <div className={`mt-1.5 text-xl xl:text-2xl font-extrabold ${valueClass}`}>{value}</div>
+      <div className="mt-1 text-[11px] text-gray-400">{children}</div>
+    </Card>
+  )
+}
+
 export default function DashboardPage() {
+  const todayStr = localDateKey()
   const { data } = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
+  const { data: txs = [] } = useQuery({ queryKey: ['transactions'], queryFn: getTransactions })
+  const { data: cats = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories })
+
+  const catById = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats])
+
+  const { monthExpense, prevMonthExpense } = useMemo(() => {
+    const thisMonth = todayStr.slice(0, 7)
+    const prevMonth = previousMonthKey(todayStr)
+    let current = 0
+    let previous = 0
+    for (const tx of txs) {
+      if (tx.type !== 'expense' || typeof tx.date !== 'string') continue
+      const amount = Number(tx.amount) || 0
+      const key = tx.date.slice(0, 7)
+      if (key === thisMonth) current += amount
+      else if (key === prevMonth) previous += amount
+    }
+    return { monthExpense: current, prevMonthExpense: previous }
+  }, [txs, todayStr])
 
   if (!data) return <div className="p-8 text-center text-gray-400">Đang tải dữ liệu tài chính...</div>
 
   const { summary = {}, budgets = [], jars = [] } = data
 
-  const sortedBudgets = [...budgets].sort((a, b) => (b.percent_used || 0) - (a.percent_used || 0))
-  const spotlightBudgets = sortedBudgets.slice(0, 3)
+  const availableBalance = Number(summary.monthlyIncome ?? summary.totalIncome ?? 0)
+  const jarTotal = Number(summary.savingsJarTotal || 0)
+  const totalMoney = Number(summary.totalMoney ?? availableBalance + jarTotal)
+
+  const expenseDelta = monthExpense - prevMonthExpense
+  const expenseDeltaPct = prevMonthExpense > 0 ? Math.round((expenseDelta / prevMonthExpense) * 100) : null
+
+  const spotlightBudgets = [...budgets].sort((a, b) => (b.percent_used || 0) - (a.percent_used || 0)).slice(0, 4)
   const alertBudgetCount = budgets.filter(
     (b) => b.warning_level === 'exceeded' || b.warning_level === 'warning'
   ).length
 
-  const sortedJars = [...jars].sort((a, b) => {
-    const pctA = a.target_amount > 0 ? a.current_amount / a.target_amount : 0
-    const pctB = b.target_amount > 0 ? b.current_amount / b.target_amount : 0
-    const doneA = pctA >= 1 ? 1 : 0
-    const doneB = pctB >= 1 ? 1 : 0
-    if (doneA !== doneB) return doneA - doneB
-    return pctB - pctA
-  })
-  const spotlightJars = sortedJars.slice(0, 3)
+  const spotlightJars = [...jars]
+    .sort((a, b) => {
+      const pctA = a.target_amount > 0 ? a.current_amount / a.target_amount : 0
+      const pctB = b.target_amount > 0 ? b.current_amount / b.target_amount : 0
+      const doneA = pctA >= 1 ? 1 : 0
+      const doneB = pctB >= 1 ? 1 : 0
+      if (doneA !== doneB) return doneA - doneB
+      return pctB - pctA
+    })
+    .slice(0, 3)
 
-  const availableBalance = Number(summary.monthlyIncome ?? summary.totalIncome ?? 0)
-  const totalMoney = Number(
-    summary.totalMoney ?? availableBalance + Number(summary.savingsJarTotal || 0)
-  )
+  const recentTxs = txs.slice(0, 6)
 
   return (
     <div className="space-y-6">
-      {/* 1. Ba thẻ chỉ số tổng quan */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Tổng tiền</span>
-            <span className="text-base" aria-hidden="true">💎</span>
-          </div>
-          <div
-            className={`text-lg sm:text-xl font-extrabold mt-1.5 ${
-              totalMoney < 0 ? 'text-alert' : 'text-ink dark:text-gray-100'
-            }`}
-          >
-            {totalMoney < 0 ? `-${vnd(Math.abs(totalMoney))}` : vnd(totalMoney)}
-          </div>
-          <div className="text-[11px] text-gray-400 mt-1">Số dư khả dụng + tất cả hũ tiết kiệm</div>
-        </Card>
+      {/* Hàng 1: 4 thẻ chỉ số */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Tổng tiền"
+          icon="💎"
+          value={signed(totalMoney)}
+          valueClass={totalMoney < 0 ? 'text-alert' : 'text-ink dark:text-gray-100'}
+        >
+          Số dư khả dụng + tất cả hũ tiết kiệm
+        </KpiCard>
 
-        <Card className="p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Số dư khả dụng</span>
-            <span className="text-base" aria-hidden="true">💰</span>
-          </div>
-          <div
-            className={`text-lg sm:text-xl font-extrabold mt-1.5 ${
-              availableBalance < 0 ? 'text-alert' : 'text-sage'
-            }`}
-          >
-            {availableBalance >= 0 ? '+' : '-'}
-            {vnd(Math.abs(availableBalance))}
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
+        <KpiCard
+          label="Số dư khả dụng"
+          icon="💰"
+          value={`${availableBalance >= 0 ? '+' : '-'}${vnd(Math.abs(availableBalance))}`}
+          valueClass={availableBalance < 0 ? 'text-alert' : 'text-sage'}
+        >
+          <span className="flex items-center justify-between">
             <span>Thu − Chi − Đã bỏ hũ</span>
-            <Link to="/budgets" className="font-semibold text-sage hover:underline">
-              Điều chỉnh →
-            </Link>
-          </div>
-        </Card>
+            <Link to="/budgets" className="font-semibold text-sage hover:underline">Điều chỉnh →</Link>
+          </span>
+        </KpiCard>
 
-        <Card className="p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Hũ tiết kiệm</span>
-            <span className="text-base" aria-hidden="true">🏺</span>
-          </div>
-          <div className="text-lg sm:text-xl font-extrabold text-amber mt-1.5">
-            {vnd(summary.savingsJarTotal || 0)}
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
+        <KpiCard label="Hũ tiết kiệm" icon="🏺" value={vnd(jarTotal)} valueClass="text-amber">
+          <span className="flex items-center justify-between">
             <span>{jars.length} hũ đang theo dõi</span>
-            <Link to="/jars" className="font-semibold text-sage hover:underline">
-              Nạp / Rút →
-            </Link>
-          </div>
-        </Card>
+            <Link to="/jars" className="font-semibold text-sage hover:underline">Nạp / Rút →</Link>
+          </span>
+        </KpiCard>
+
+        <KpiCard label="Chi tháng này" icon="💸" value={vnd(monthExpense)} valueClass="text-alert">
+          {prevMonthExpense === 0 && monthExpense === 0 ? (
+            'Chưa có khoản chi nào'
+          ) : expenseDelta === 0 ? (
+            'Bằng tháng trước'
+          ) : (
+            <span className={expenseDelta > 0 ? 'text-alert font-semibold' : 'text-sage font-semibold'}>
+              {expenseDelta > 0 ? '▲' : '▼'} {vnd(Math.abs(expenseDelta))}
+              {expenseDeltaPct !== null ? ` (${Math.abs(expenseDeltaPct)}%)` : ''} so với tháng trước
+            </span>
+          )}
+        </KpiCard>
       </div>
 
-      {/* 2. Khối Phân tích & So sánh chi tiêu hợp nhất (kèm biểu đồ Donut) */}
-      <SpendingAnalytics />
+      {/* Hàng 2: lưới 12 cột */}
+      <div className="grid gap-6 xl:grid-cols-12">
+        {/* Cột trái (8/12): phân tích + xu hướng */}
+        <div className="space-y-6 xl:col-span-8 min-w-0">
+          <SpendingAnalytics />
+          <TrendChart transactions={txs} todayStr={todayStr} months={6} />
+        </div>
 
-      {/* 3. Hai khối tóm tắt nổi bật: Ngân sách & Hũ tiết kiệm */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="flex flex-col justify-between">
-          <div>
+        {/* Cột phải (4/12): ngân sách, hũ, giao dịch gần đây */}
+        <div className="space-y-6 xl:col-span-4 min-w-0">
+          <Card>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5 truncate">
@@ -117,7 +157,7 @@ export default function DashboardPage() {
             </div>
 
             {spotlightBudgets.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {spotlightBudgets.map((b) => (
                   <div
                     key={b.id ?? `${b.category_id}-${b.period_type}`}
@@ -139,9 +179,7 @@ export default function DashboardPage() {
                     </div>
                     <Bar pct={b.percent_used} cls={colorMap[b.warning_level]} />
                     <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                      <span>
-                        {vnd(b.spent)} / {vnd(b.limit_amount)}
-                      </span>
+                      <span>{vnd(b.spent)} / {vnd(b.limit_amount)}</span>
                       {b.is_exceeded ? (
                         <span className="font-bold text-alert">Vượt {vnd(b.spent - b.limit_amount)}</span>
                       ) : (
@@ -159,17 +197,9 @@ export default function DashboardPage() {
                 </Link>
               </div>
             )}
-          </div>
+          </Card>
 
-          {budgets.length > spotlightBudgets.length && (
-            <p className="mt-3 text-[11px] text-gray-400 text-right">
-              Còn {budgets.length - spotlightBudgets.length} hạn mức khác ở tab Ngân sách
-            </p>
-          )}
-        </Card>
-
-        <Card className="flex flex-col justify-between">
-          <div>
+          <Card>
             <div className="flex items-center justify-between gap-2 mb-3">
               <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5">
                 <span aria-hidden="true">🏺</span> Tiến độ hũ tiết kiệm
@@ -180,7 +210,7 @@ export default function DashboardPage() {
             </div>
 
             {spotlightJars.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {spotlightJars.map((j) => {
                   const pct = j.target_amount > 0 ? Math.round((j.current_amount / j.target_amount) * 100) : 0
                   return (
@@ -201,10 +231,7 @@ export default function DashboardPage() {
                       </div>
                       <Bar pct={pct} cls="bg-sage" />
                       <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                        <span>
-                          <b className="text-ink dark:text-gray-200">{vnd(j.current_amount)}</b> /{' '}
-                          {vnd(j.target_amount)}
-                        </span>
+                        <span><b className="text-ink dark:text-gray-200">{vnd(j.current_amount)}</b> / {vnd(j.target_amount)}</span>
                         {j.deadline && <span className="text-[11px]">Hạn {j.deadline}</span>}
                       </div>
                     </div>
@@ -219,14 +246,46 @@ export default function DashboardPage() {
                 </Link>
               </div>
             )}
-          </div>
+          </Card>
 
-          {jars.length > spotlightJars.length && (
-            <p className="mt-3 text-[11px] text-gray-400 text-right">
-              Còn {jars.length - spotlightJars.length} hũ khác ở tab Hũ tiết kiệm
-            </p>
-          )}
-        </Card>
+          <Card>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5">
+                <span aria-hidden="true">🕘</span> Giao dịch gần đây
+              </h3>
+              <Link to="/transactions" className="shrink-0 text-xs font-bold text-sage hover:underline">
+                Xem tất cả →
+              </Link>
+            </div>
+
+            {recentTxs.length > 0 ? (
+              <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                {recentTxs.map((t) => {
+                  const c = catById.get(t.category_id)
+                  const isIncome = t.type === 'income'
+                  return (
+                    <div key={t.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg">
+                          {c?.icon || (isIncome ? '💰' : '💸')}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-ink">{t.note || c?.name || 'Giao dịch'}</div>
+                          <div className="truncate text-[11px] text-gray-400">{t.date} · {c?.name || 'Khác'}</div>
+                        </div>
+                      </div>
+                      <span className={`shrink-0 text-sm font-extrabold ${isIncome ? 'text-sage' : 'text-ink'}`}>
+                        {isIncome ? '+' : '-'}{vnd(t.amount)}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="py-4 text-center text-xs text-gray-400">Chưa có giao dịch nào.</p>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   )

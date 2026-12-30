@@ -14,6 +14,99 @@ const navItems = [
   { to: '/jars', icon: '🏺', label: 'Hũ tiết kiệm', shortLabel: 'Hũ tiết kiệm' }
 ]
 
+function AccountMenu({
+  displayName, username, userInitial, accentColor, isDark, setIsDark,
+  open, setOpen, onPersonalize, onLogout, placement = 'down', showName = true, fullWidth = false
+}) {
+  const panelPosition =
+    placement === 'up'
+      ? 'bottom-full left-0 mb-2 w-full min-w-[15rem]'
+      : 'top-full right-0 mt-2 w-60'
+
+  return (
+    <div className={`relative ${fullWidth ? 'w-full' : ''}`} data-account-menu>
+      <button
+        type="button"
+        onClick={() => setOpen((visible) => !visible)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={`flex items-center gap-2 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-mist/60 dark:bg-gray-800/80 pl-1.5 pr-2.5 py-1.5 text-ink hover:bg-mist dark:hover:bg-gray-800 transition-all cursor-pointer ${
+          fullWidth ? 'w-full' : ''
+        }`}
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sage text-xs font-extrabold text-white shadow-xs">
+          {userInitial}
+        </span>
+        {showName && (
+          <span className="min-w-0 flex-1 text-left">
+            <span className="block truncate text-xs font-bold text-ink">{displayName}</span>
+            {username && <span className="block truncate text-[10px] text-gray-400">@{username}</span>}
+          </span>
+        )}
+        <span aria-hidden="true" className="text-[10px] text-gray-400">{placement === 'up' ? '▴' : '▾'}</span>
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label="Menu tài khoản và giao diện"
+          className={`absolute ${panelPosition} rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-ink dark:text-gray-100 shadow-2xl animate-modalPop z-50`}
+        >
+          <div className="px-3 py-2.5 border-b border-gray-100 dark:border-gray-800">
+            <div className="truncate text-sm font-bold text-ink">{displayName}</div>
+            {username && <div className="truncate text-xs text-gray-400">@{username}</div>}
+          </div>
+
+          <div className="py-1 space-y-0.5">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onPersonalize()
+              }}
+              className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true">🎨</span> Cá nhân hóa giao diện
+              </span>
+              <span
+                className="h-3.5 w-3.5 rounded-full border border-black/10 dark:border-white/20 shrink-0"
+                style={{ backgroundColor: accentColor }}
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => setIsDark((dark) => !dark)}
+              className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true">{isDark ? '☀️' : '🌙'}</span>
+                {isDark ? 'Giao diện sáng' : 'Giao diện tối'}
+              </span>
+              <span className="text-[11px] text-gray-400">{isDark ? 'Đang tối' : 'Đang sáng'}</span>
+            </button>
+          </div>
+
+          <div className="pt-1 border-t border-gray-100 dark:border-gray-800">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={onLogout}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-alert hover:bg-alert/10 transition-colors cursor-pointer"
+            >
+              <span aria-hidden="true">🚪</span> Đăng xuất
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function App() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -102,6 +195,19 @@ export default function App() {
   const displayName = authenticatedUser.fullName || authenticatedUser.username || 'Tài khoản'
   const userInitial = displayName.trim().charAt(0).toUpperCase() || 'U'
 
+  const accountMenuProps = {
+    displayName,
+    username: authenticatedUser.username,
+    userInitial,
+    accentColor: preferences.color,
+    isDark,
+    setIsDark,
+    open: showAccountMenu,
+    setOpen: setShowAccountMenu,
+    onPersonalize: () => setShowPersonalize((visible) => !visible),
+    onLogout: handleLogout
+  }
+
   return (
     <>
       <BackgroundEffect
@@ -110,153 +216,99 @@ export default function App() {
         settings={preferences.effectSettings[preferences.effect]}
       />
 
-      <div className="relative z-10 mx-auto max-w-4xl p-4 sm:p-6 pb-28 min-h-screen transition-colors">
-        <header className="relative z-30 flex items-center justify-between gap-3 bg-white dark:bg-gray-900 px-4 py-3 sm:p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 transition-colors">
-          <Link to="/" className="flex items-center gap-2 shrink-0 group">
-            <span className="text-2xl transition-transform group-hover:scale-105">💚</span>
-            <h1 className="text-xl font-extrabold text-ink tracking-tight">FinTrack</h1>
-          </Link>
+      <div className="relative z-10 min-h-screen">
+        {/* ===== Sidebar trái (màn hình lớn) ===== */}
+        <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-64 p-4">
+          <div className="flex h-full flex-col rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm transition-colors">
+            <Link to="/" className="flex items-center gap-2.5 px-2 py-1.5 group">
+              <span className="text-3xl transition-transform group-hover:scale-105">💚</span>
+              <span>
+                <span className="block text-xl font-extrabold leading-tight text-ink tracking-tight">FinTrack</span>
+                <span className="block text-[11px] font-medium text-gray-400">Quản lý tài chính</span>
+              </span>
+            </Link>
 
-          {/* Thanh điều hướng Desktop */}
-          <nav
-            aria-label="Điều hướng chính"
-            className="hidden md:flex items-center gap-1 rounded-xl bg-mist/70 dark:bg-gray-800/70 p-1 text-sm font-semibold"
-          >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  `px-3 py-2 rounded-lg transition-all flex items-center gap-1.5 ${
-                    isActive
-                      ? 'bg-ink text-white shadow-sm'
-                      : 'text-gray-500 dark:text-gray-400 hover:bg-white/70 dark:hover:bg-gray-900/60 hover:text-ink dark:hover:text-white'
-                  }`
-                }
-              >
-                <span aria-hidden="true">{item.icon}</span>
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
-          </nav>
-
-          {/* Cụm công cụ góc phải: Dark/Light + Menu Tài khoản */}
-          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsDark(!isDark)}
-              aria-label={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-              title={isDark ? 'Chế độ sáng' : 'Chế độ tối'}
-              className="p-2.5 rounded-xl bg-mist dark:bg-gray-800 text-ink hover:opacity-80 transition-all text-sm cursor-pointer"
+              onClick={() => setOpen(true)}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-sage py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-sage/90 hover:shadow-lg active:scale-95 cursor-pointer"
             >
-              {isDark ? '☀️' : '🌙'}
+              <span className="text-lg leading-none">+</span> Thêm giao dịch
             </button>
 
-            <div className="relative" data-account-menu>
+            <nav aria-label="Điều hướng chính" className="mt-5 flex flex-col gap-1 text-sm font-semibold">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-xl px-3.5 py-3 transition-all ${
+                      isActive
+                        ? 'bg-ink text-white shadow-sm'
+                        : 'text-gray-500 dark:text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink dark:hover:text-white'
+                    }`
+                  }
+                >
+                  <span className="text-lg leading-none" aria-hidden="true">{item.icon}</span>
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+
+            <div className="mt-auto space-y-2 pt-4">
               <button
                 type="button"
-                onClick={() => setShowAccountMenu((visible) => !visible)}
-                aria-expanded={showAccountMenu}
-                aria-haspopup="menu"
-                className="flex items-center gap-2 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-mist/60 dark:bg-gray-800/80 pl-1.5 pr-2.5 py-1.5 text-ink hover:bg-mist dark:hover:bg-gray-800 transition-all cursor-pointer"
+                onClick={() => setIsDark(!isDark)}
+                aria-label={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+                className="flex w-full items-center justify-between rounded-xl bg-mist dark:bg-gray-800 px-3.5 py-2.5 text-xs font-semibold text-ink hover:opacity-80 transition-all cursor-pointer"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sage text-xs font-extrabold text-white shadow-xs">
-                  {userInitial}
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true">{isDark ? '☀️' : '🌙'}</span>
+                  {isDark ? 'Giao diện sáng' : 'Giao diện tối'}
                 </span>
-                <span className="hidden sm:inline max-w-28 truncate text-xs font-bold text-ink">
-                  {displayName}
-                </span>
-                <span aria-hidden="true" className="text-[10px] text-gray-400">▾</span>
               </button>
-
-              {showAccountMenu && (
-                <div
-                  role="menu"
-                  aria-label="Menu tài khoản và giao diện"
-                  className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-ink dark:text-gray-100 shadow-2xl animate-modalPop z-50"
-                >
-                  <div className="px-3 py-2.5 border-b border-gray-100 dark:border-gray-800">
-                    <div className="truncate text-sm font-bold text-ink">{displayName}</div>
-                    {authenticatedUser.username && (
-                      <div className="truncate text-xs text-gray-400">@{authenticatedUser.username}</div>
-                    )}
-                  </div>
-
-                  <div className="py-1 space-y-0.5">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setShowAccountMenu(false)
-                        setShowPersonalize((visible) => !visible)
-                      }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span aria-hidden="true">🎨</span> Cá nhân hóa giao diện
-                      </span>
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-black/10 dark:border-white/20 shrink-0"
-                        style={{ backgroundColor: preferences.color }}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => setIsDark((dark) => !dark)}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span aria-hidden="true">{isDark ? '☀️' : '🌙'}</span>
-                        {isDark ? 'Giao diện sáng' : 'Giao diện tối'}
-                      </span>
-                      <span className="text-[11px] text-gray-400">{isDark ? 'Đang tối' : 'Đang sáng'}</span>
-                    </button>
-                  </div>
-
-                  <div className="pt-1 border-t border-gray-100 dark:border-gray-800">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={handleLogout}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-alert hover:bg-alert/10 transition-colors cursor-pointer"
-                    >
-                      <span aria-hidden="true">🚪</span> Đăng xuất
-                    </button>
-                  </div>
-                </div>
-              )}
+              <AccountMenu {...accountMenuProps} placement="up" fullWidth />
             </div>
           </div>
-        </header>
+        </aside>
 
-        <main className="mt-6">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/transactions" element={<Transactions />} />
-            <Route path="/budgets" element={<Budgets />} />
-            <Route path="/jars" element={<Jars />} />
-          </Routes>
-        </main>
+        <div className="lg:pl-64">
+          {/* ===== Header gọn (chỉ mobile / tablet) ===== */}
+          <header className="lg:hidden relative z-30 mx-4 mt-4 sm:mx-6 sm:mt-6 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3 shadow-sm transition-colors">
+            <Link to="/" className="flex items-center gap-2 shrink-0">
+              <span className="text-2xl">💚</span>
+              <h1 className="text-xl font-extrabold text-ink tracking-tight">FinTrack</h1>
+            </Link>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsDark(!isDark)}
+                aria-label={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+                className="p-2.5 rounded-xl bg-mist dark:bg-gray-800 text-ink hover:opacity-80 transition-all text-sm cursor-pointer"
+              >
+                {isDark ? '☀️' : '🌙'}
+              </button>
+              <AccountMenu {...accountMenuProps} placement="down" showName={false} />
+            </div>
+          </header>
+
+          <main className="mx-auto w-full max-w-[1400px] p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10">
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/transactions" element={<Transactions />} />
+              <Route path="/budgets" element={<Budgets />} />
+              <Route path="/jars" element={<Jars />} />
+            </Routes>
+          </main>
+        </div>
 
         <PersonalizePanel state={personalize} />
 
-        {/* Nút nổi Thêm giao dịch trên Desktop */}
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="hidden md:flex fixed bottom-6 right-6 bg-sage hover:bg-sage/90 text-white rounded-full px-6 py-3.5 font-bold shadow-xl hover:shadow-2xl transition-all items-center gap-2 z-40 active:scale-95 cursor-pointer"
-        >
-          <span className="text-xl leading-none">+</span> Thêm giao dịch
-        </button>
-
-        {/* Thanh điều hướng đáy (Bottom Nav) trên Mobile */}
+        {/* ===== Bottom Nav (mobile / tablet) ===== */}
         <nav
           aria-label="Điều hướng di động"
-          className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200/80 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgb(0_0_0/0.06)]"
+          className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200/80 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgb(0_0_0/0.06)]"
         >
           <div className="mx-auto grid max-w-md grid-cols-5 items-center">
             {navItems.slice(0, 2).map((item) => (
@@ -270,9 +322,7 @@ export default function App() {
                   }`
                 }
               >
-                <span className="text-lg leading-tight" aria-hidden="true">
-                  {item.icon}
-                </span>
+                <span className="text-lg leading-tight" aria-hidden="true">{item.icon}</span>
                 <span className="mt-0.5 truncate">{item.shortLabel}</span>
               </NavLink>
             ))}
@@ -298,9 +348,7 @@ export default function App() {
                   }`
                 }
               >
-                <span className="text-lg leading-tight" aria-hidden="true">
-                  {item.icon}
-                </span>
+                <span className="text-lg leading-tight" aria-hidden="true">{item.icon}</span>
                 <span className="mt-0.5 truncate">{item.shortLabel}</span>
               </NavLink>
             ))}
