@@ -125,15 +125,14 @@ export default function DashboardPage() {
         </KpiCard>
       </div>
 
-      {/* Hàng 2: lưới 12 cột */}
-      <div className="grid gap-6 xl:grid-cols-12">
-        {/* Cột trái (8/12): phân tích + xu hướng */}
-        <div className="space-y-6 xl:col-span-8 min-w-0">
+      {/* Hàng 2: lưới 12 cột cân đối */}
+      <div className="grid gap-6 xl:grid-cols-12 items-start">
+        {/* Cột trái (8/12): Phân tích & So sánh chi tiêu */}
+        <div className="xl:col-span-8 min-w-0">
           <SpendingAnalytics />
-          <TrendChart transactions={txs} todayStr={todayStr} months={6} />
         </div>
 
-        {/* Cột phải (4/12): ngân sách, hũ, giao dịch gần đây */}
+        {/* Cột phải (4/12): Ngân sách, Hũ, Giao dịch gần đây */}
         <div className="space-y-6 xl:col-span-4 min-w-0">
           <Card>
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -287,6 +286,9 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+
+      {/* Hàng 3: Biểu đồ Thu – Chi 6 tháng gần nhất rộng toàn hàng */}
+      <TrendChart transactions={txs} todayStr={todayStr} months={6} />
     </div>
   )
 }

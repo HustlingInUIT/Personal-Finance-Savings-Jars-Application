@@ -319,8 +319,8 @@ export default function App() {
           </header>
 
           <main
-            className={`mx-auto w-full p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10 transition-[max-width] duration-200 ${
-              preferences.layoutWidth === 'compact' ? 'max-w-4xl' : 'max-w-[1400px]'
+            className={`mx-auto w-full p-4 sm:p-6 lg:px-8 lg:py-6 pb-28 lg:pb-10 transition-[max-width] duration-200 ${
+              preferences.layoutWidth === 'compact' ? 'max-w-4xl' : 'max-w-none'
             }`}
           >
             <Routes>

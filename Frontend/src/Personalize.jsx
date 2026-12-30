@@ -520,7 +520,7 @@ export function PersonalizePanel({ state }) {
           </legend>
           <div className="grid grid-cols-2 gap-2">
             {[
-              { id: 'wide', label: 'Rộng', hint: '1400px' },
+              { id: 'wide', label: 'Rộng', hint: 'Tràn đều' },
               { id: 'compact', label: 'Gọn', hint: '896px' }
             ].map((option) => (
               <button
