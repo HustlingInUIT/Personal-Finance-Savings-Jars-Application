@@ -110,24 +110,39 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Thanh công cụ Tìm kiếm & Bộ lọc */}
-      <Card className="p-4 space-y-3">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+    <div className="grid gap-6 xl:grid-cols-[340px_1fr] items-start">
+      {/* Cột trái (sticky trên desktop): Bộ lọc & Thống kê nhanh */}
+      <aside className="space-y-4 min-w-0 xl:sticky xl:top-8">
+        <Card className="p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+              <span aria-hidden="true">🔎</span> Bộ lọc giao dịch
+            </h2>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="rounded-lg bg-alert/10 hover:bg-alert/20 px-2.5 py-1 text-[11px] font-bold text-alert transition-colors cursor-pointer"
+              >
+                ✕ Đặt lại
+              </button>
+            )}
+          </div>
+
+          <div className="relative">
             <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
               🔍
             </span>
             <input
               type="search"
-              placeholder="Tìm theo ghi chú hoặc tên danh mục..."
+              placeholder="Tìm theo ghi chú hoặc danh mục..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-mist/50 dark:bg-gray-800 pl-8 pr-3 py-2 text-xs sm:text-sm text-ink placeholder:text-gray-400 outline-none focus:border-sage transition-colors"
             />
           </div>
 
-          <div className="flex gap-1 rounded-xl bg-mist dark:bg-gray-800 p-1 shrink-0">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-mist dark:bg-gray-800 p-1">
             {[
               ['all', 'Tất cả'],
               ['expense', '💸 Chi'],
@@ -140,7 +155,7 @@ export default function TransactionsPage() {
                   setTypeFilter(val)
                   setCategoryFilter('all')
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                className={`rounded-lg px-2 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                   typeFilter === val
                     ? 'bg-white dark:bg-gray-900 text-ink shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-ink'
@@ -150,104 +165,103 @@ export default function TransactionsPage() {
               </button>
             ))}
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Lọc theo danh mục"
-            value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
-            className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-xs font-semibold text-ink outline-none focus:border-sage"
-          >
-            <option value="all">Tất cả danh mục</option>
-            {shownCategoryOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.icon} {c.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex items-center gap-1.5">
-            <input
-              type="month"
-              aria-label="Lọc theo tháng"
-              value={monthFilter}
-              onChange={(event) => setMonthFilter(event.target.value)}
-              className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-xs font-semibold text-ink outline-none focus:border-sage"
-            />
-            {monthFilter !== currentMonth && (
-              <button
-                type="button"
-                onClick={() => setMonthFilter(currentMonth)}
-                className="rounded-xl bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 px-2.5 py-1.5 text-xs font-semibold text-ink transition-colors cursor-pointer"
+          <div className="space-y-2.5">
+            <div>
+              <label htmlFor="tx-category-filter" className="mb-1 block text-[11px] font-bold uppercase text-gray-400">
+                Danh mục
+              </label>
+              <select
+                id="tx-category-filter"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-sage"
               >
-                Tháng này
-              </button>
-            )}
-          </div>
+                <option value="all">Tất cả danh mục</option>
+                {shownCategoryOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.icon} {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          {hasActiveFilters && (
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="tx-month-filter" className="text-[11px] font-bold uppercase text-gray-400">
+                  Tháng
+                </label>
+                {monthFilter !== currentMonth && (
+                  <button
+                    type="button"
+                    onClick={() => setMonthFilter(currentMonth)}
+                    className="text-[11px] font-bold text-sage hover:underline cursor-pointer"
+                  >
+                    Tháng này
+                  </button>
+                )}
+              </div>
+              <input
+                id="tx-month-filter"
+                type="month"
+                value={monthFilter}
+                onChange={(event) => setMonthFilter(event.target.value)}
+                className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-sage"
+              />
+            </div>
+          </div>
+        </Card>
+
+        {txs.length > 0 && (
+          <div className="grid grid-cols-3 gap-2.5 xl:grid-cols-1 xl:gap-3">
+            <Card className="p-3.5 xl:flex xl:items-center xl:justify-between">
+              <div className="text-[11px] font-bold uppercase text-gray-400">Tổng thu</div>
+              <div className="mt-1 xl:mt-0 text-xs sm:text-base font-extrabold text-sage">+{vnd(totalIncome)}</div>
+            </Card>
+            <Card className="p-3.5 xl:flex xl:items-center xl:justify-between">
+              <div className="text-[11px] font-bold uppercase text-gray-400">Tổng chi</div>
+              <div className="mt-1 xl:mt-0 text-xs sm:text-base font-extrabold text-alert">-{vnd(totalExpense)}</div>
+            </Card>
+            <Card className="p-3.5 xl:flex xl:items-center xl:justify-between">
+              <div className="text-[11px] font-bold uppercase text-gray-400">
+                Chênh lệch ({filteredTxs.length})
+              </div>
+              <div
+                className={`mt-1 xl:mt-0 text-xs sm:text-base font-extrabold ${
+                  totalIncome - totalExpense >= 0 ? 'text-sage' : 'text-alert'
+                }`}
+              >
+                {totalIncome - totalExpense >= 0 ? '+' : '-'}
+                {vnd(Math.abs(totalIncome - totalExpense))}
+              </div>
+            </Card>
+          </div>
+        )}
+      </aside>
+
+      {/* Cột phải: Danh sách giao dịch gom theo từng ngày */}
+      <div className="space-y-4 min-w-0">
+        {isLoading ? (
+          <Card className="py-10 text-center text-sm text-gray-400">Đang tải lịch sử giao dịch...</Card>
+        ) : !txs.length ? (
+          <Card className="py-10 text-center space-y-1">
+            <div className="text-3xl" aria-hidden="true">📑</div>
+            <p className="font-bold text-sm text-ink">Chưa có giao dịch nào được ghi chép</p>
+            <p className="text-xs text-gray-400">Bấm nút "+ Thêm giao dịch" để ghi lại khoản thu chi đầu tiên của bạn.</p>
+          </Card>
+        ) : !groupedByDate.length ? (
+          <Card className="py-10 text-center space-y-2">
+            <p className="text-sm text-gray-500 dark:text-gray-400">Không tìm thấy giao dịch nào khớp với bộ lọc hiện tại.</p>
             <button
               type="button"
               onClick={resetFilters}
-              className="ml-auto rounded-xl bg-alert/10 hover:bg-alert/20 px-3 py-1.5 text-xs font-bold text-alert transition-colors cursor-pointer"
+              className="text-xs font-bold text-sage hover:underline cursor-pointer"
             >
-              ✕ Đặt lại bộ lọc
+              Xóa bộ lọc để xem toàn bộ ({txs.length} giao dịch)
             </button>
-          )}
-        </div>
-      </Card>
-
-      {/* Dải tổng hợp nhanh theo kết quả đang hiển thị */}
-      {txs.length > 0 && (
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-          <Card className="p-3.5">
-            <div className="text-[11px] font-bold uppercase text-gray-400">Tổng thu</div>
-            <div className="mt-1 text-xs sm:text-base font-extrabold text-sage">+{vnd(totalIncome)}</div>
           </Card>
-          <Card className="p-3.5">
-            <div className="text-[11px] font-bold uppercase text-gray-400">Tổng chi</div>
-            <div className="mt-1 text-xs sm:text-base font-extrabold text-alert">-{vnd(totalExpense)}</div>
-          </Card>
-          <Card className="p-3.5">
-            <div className="text-[11px] font-bold uppercase text-gray-400">
-              Chênh lệch ({filteredTxs.length})
-            </div>
-            <div
-              className={`mt-1 text-xs sm:text-base font-extrabold ${
-                totalIncome - totalExpense >= 0 ? 'text-sage' : 'text-alert'
-              }`}
-            >
-              {totalIncome - totalExpense >= 0 ? '+' : '-'}
-              {vnd(Math.abs(totalIncome - totalExpense))}
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* Danh sách giao dịch gom theo từng ngày */}
-      {isLoading ? (
-        <Card className="py-10 text-center text-sm text-gray-400">Đang tải lịch sử giao dịch...</Card>
-      ) : !txs.length ? (
-        <Card className="py-10 text-center space-y-1">
-          <div className="text-3xl" aria-hidden="true">📑</div>
-          <p className="font-bold text-sm text-ink">Chưa có giao dịch nào được ghi chép</p>
-          <p className="text-xs text-gray-400">Bấm nút "+ Thêm giao dịch" để ghi lại khoản thu chi đầu tiên của bạn.</p>
-        </Card>
-      ) : !groupedByDate.length ? (
-        <Card className="py-10 text-center space-y-2">
-          <p className="text-sm text-gray-500 dark:text-gray-400">Không tìm thấy giao dịch nào khớp với bộ lọc hiện tại.</p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="text-xs font-bold text-sage hover:underline cursor-pointer"
-          >
-            Xóa bộ lọc để xem toàn bộ ({txs.length} giao dịch)
-          </button>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {groupedByDate.map((group) => (
+        ) : (
+          groupedByDate.map((group) => (
             <Card key={group.date} className="p-0 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 bg-mist/60 dark:bg-gray-800/60 px-4 py-2.5 border-b border-gray-100 dark:border-gray-800">
                 <span className="flex items-center gap-2 text-xs font-extrabold text-ink">
@@ -325,9 +339,9 @@ export default function TransactionsPage() {
                 })}
               </div>
             </Card>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
 
       {editingTx && (
         <QuickAdd

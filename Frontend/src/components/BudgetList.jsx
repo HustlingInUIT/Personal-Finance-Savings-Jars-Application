@@ -180,7 +180,7 @@ export default function BudgetList({ items = [], filterPeriod = 'all' }) {
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
       {filtered.map((b) => (
         <BudgetItemCard key={b.id ?? `${b.category_id}-${b.period_type}`} budget={b} />
       ))}
