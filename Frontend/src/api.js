@@ -148,9 +148,10 @@ export const getSmartSpendingSummary = async ({ period = 'month', selectedDate =
   })
 }
 
-export const addTransaction = (t) => apiFetch('/transactions', {
+// Backend (entity Transaction) dùng camelCase: categoryId
+export const addTransaction = ({ category_id, categoryId, ...rest }) => apiFetch('/transactions', {
   method: 'POST',
-  body: JSON.stringify(t)
+  body: JSON.stringify({ ...rest, categoryId: categoryId ?? category_id })
 })
 
 export const deleteTransaction = (id) => apiFetch(`/transactions/${id}`, {

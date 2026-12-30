@@ -25,6 +25,9 @@ public class TransactionController {
 
     @PostMapping
     public Transaction createTransaction(@RequestBody Transaction transaction, HttpServletRequest request) {
+        if (transaction.getCategoryId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn danh mục.");
+        }
         transaction.setId(null);
         transaction.setUserId(authenticatedUserId(request));
         return repository.save(transaction);
