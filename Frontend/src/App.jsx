@@ -16,6 +16,7 @@ const navItems = [
 
 function AccountMenu({
   displayName, username, userInitial, accentColor, isDark, setIsDark,
+  layoutWidth, onToggleLayoutWidth,
   open, setOpen, onPersonalize, onLogout, placement = 'down', showName = true, fullWidth = false
 }) {
   const panelPosition =
@@ -80,6 +81,21 @@ function AccountMenu({
             <button
               type="button"
               role="menuitem"
+              onClick={onToggleLayoutWidth}
+              className="hidden lg:flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true">↔️</span>
+                Độ rộng giao diện
+              </span>
+              <span className="text-[11px] font-bold text-sage">
+                {layoutWidth === 'compact' ? 'Gọn' : 'Rộng'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
               onClick={() => setIsDark((dark) => !dark)}
               className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-mist dark:hover:bg-gray-800 transition-colors cursor-pointer"
             >
@@ -128,7 +144,7 @@ export default function App() {
 
   const [isDark, setIsDark] = useState(() => localStorage.getItem('fintrack_theme') === 'dark')
   const personalize = usePersonalization(isDark)
-  const { preferences, setShowPersonalize, customEffectUrl } = personalize
+  const { preferences, setPreferences, setShowPersonalize, customEffectUrl } = personalize
 
   useEffect(() => {
     const root = document.documentElement
@@ -202,6 +218,12 @@ export default function App() {
     accentColor: preferences.color,
     isDark,
     setIsDark,
+    layoutWidth: preferences.layoutWidth,
+    onToggleLayoutWidth: () =>
+      setPreferences((current) => ({
+        ...current,
+        layoutWidth: current.layoutWidth === 'compact' ? 'wide' : 'compact'
+      })),
     open: showAccountMenu,
     setOpen: setShowAccountMenu,
     onPersonalize: () => setShowPersonalize((visible) => !visible),
@@ -293,7 +315,11 @@ export default function App() {
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-[1400px] p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10">
+          <main
+            className={`mx-auto w-full p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10 transition-[max-width] duration-200 ${
+              preferences.layoutWidth === 'compact' ? 'max-w-4xl' : 'max-w-[1400px]'
+            }`}
+          >
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/transactions" element={<Transactions />} />

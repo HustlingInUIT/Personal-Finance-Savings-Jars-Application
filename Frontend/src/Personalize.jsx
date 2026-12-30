@@ -36,7 +36,8 @@ const defaultPreferences = {
   background: '',
   effect: 'none',
   effectName: '',
-  effectSettings: defaultEffectSettings
+  effectSettings: defaultEffectSettings,
+  layoutWidth: 'wide'
 }
 
 function sanitizeEffectSettings(settings = {}) {
@@ -159,7 +160,8 @@ function readPreferences() {
       background: typeof saved.background === 'string' ? saved.background : '',
       effect: [...effectOptions.map((option) => option.id), 'custom'].includes(saved.effect) ? saved.effect : 'none',
       effectName: typeof saved.effectName === 'string' ? saved.effectName : '',
-      effectSettings: sanitizeEffectSettings(saved.effectSettings)
+      effectSettings: sanitizeEffectSettings(saved.effectSettings),
+      layoutWidth: saved.layoutWidth === 'compact' ? 'compact' : 'wide'
     }
   } catch {
     return defaultPreferences
@@ -293,6 +295,7 @@ export function usePersonalization(isDark) {
       preferences.effect !== 'none'
     root.dataset.personalized = String(isPersonalized)
     root.dataset.effect = preferences.effect
+    root.dataset.hasBg = String(Boolean(preferences.background))
     root.style.setProperty('--color-sage', preferences.color)
     root.style.setProperty('--theme-accent', preferences.color)
     root.style.setProperty('--theme-accent-contrast', getAccentContrast(preferences.color))
@@ -303,7 +306,7 @@ export function usePersonalization(isDark) {
     }
 
     if (preferences.background) {
-      const overlay = isDark ? 'rgba(11, 15, 25, 0.78)' : 'rgba(243, 245, 247, 0.78)'
+      const overlay = isDark ? 'rgba(11, 15, 25, 0.84)' : 'rgba(243, 245, 247, 0.84)'
       document.body.style.backgroundImage = `linear-gradient(${overlay}, ${overlay}), url("${preferences.background}")`
       document.body.style.backgroundSize = 'cover'
       document.body.style.backgroundPosition = 'center'
@@ -510,6 +513,33 @@ export function PersonalizePanel({ state }) {
             ✕
           </button>
         </div>
+
+        <fieldset className="mb-5 pb-4 border-b border-gray-100 dark:border-gray-800">
+          <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            Độ rộng nội dung
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { id: 'wide', label: 'Rộng', hint: '1400px' },
+              { id: 'compact', label: 'Gọn', hint: '896px' }
+            ].map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={preferences.layoutWidth === option.id}
+                onClick={() => setPreferences((current) => ({ ...current, layoutWidth: option.id }))}
+                className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  preferences.layoutWidth === option.id
+                    ? 'border-sage bg-sage/10 text-ink dark:text-gray-100'
+                    : 'border-gray-200 dark:border-gray-700 hover:bg-mist dark:hover:bg-gray-800'
+                }`}
+              >
+                <span>{option.label}</span>
+                <span className="text-[10px] text-gray-400">{option.hint}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
         <fieldset>
           <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
