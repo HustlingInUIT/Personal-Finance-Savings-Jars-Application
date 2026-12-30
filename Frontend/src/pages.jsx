@@ -1,12 +1,11 @@
 // pages.jsx
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { 
   getDashboard, 
   getTransactions, 
   getCategories, 
-  getSmartSpendingSummary,
-  smartSpendingSummaryQueryKey,
   deleteTransaction, 
   getJars, 
   createJar, 
@@ -16,7 +15,7 @@ import {
   deleteCategory,
   setMonthlyIncome
 } from './api'
-import { localDateKey } from './dateUtils'
+import SpendingAnalytics from './SpendingAnalytics'
 
 const vnd = (n) => (n || 0).toLocaleString('vi-VN') + ' đ'
 const colorMap = { ok: 'bg-sage', warning: 'bg-amber', exceeded: 'bg-alert' }
@@ -33,29 +32,6 @@ const Card = ({ children, className = '' }) => (
     {children}
   </div>
 )
-
-// Thành phần Biểu đồ Phân tích Chi tiêu dạng Visual Bars
-function CategorySpendingChart({ data }) {
-  if (!data || !data.length) return <p className="text-sm text-gray-400">Chưa có dữ liệu chi tiêu tháng này.</p>
-
-  const colors = ['bg-sage', 'bg-amber', 'bg-sky-500', 'bg-indigo-500', 'bg-rose-400']
-
-  return (
-    <div className="space-y-3">
-      {data.map((item, idx) => (
-        <div key={item.name} className="space-y-1">
-          <div className="flex justify-between text-sm">
-            <span className="font-medium flex items-center gap-1.5">
-              <span>{item.icon}</span> {item.name}
-            </span>
-            <span className="font-semibold text-gray-600 dark:text-gray-300">{vnd(item.amount)} ({item.percentage}%)</span>
-          </div>
-          <Bar pct={item.percentage} cls={colors[idx % colors.length]} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 function BudgetList({ items, filterPeriod = 'all' }) {
   const filtered = filterPeriod === 'all' ? items : items.filter((b) => b.period_type === filterPeriod)
@@ -135,384 +111,202 @@ function JarCard({ j }) {
   )
 }
 
-const summaryPeriods = [
-  { value: 'day', label: 'Ngày' },
-  { value: 'week', label: 'Tuần' },
-  { value: 'month', label: 'Tháng' },
-  { value: 'year', label: 'Năm' }
-]
-
-function SmartSpendingSummary() {
-  const [period, setPeriod] = useState('month')
-  const [selectedDate, setSelectedDate] = useState(localDateKey)
-  const todayDate = localDateKey()
-  const { data, isLoading, error } = useQuery({
-    queryKey: smartSpendingSummaryQueryKey(period, selectedDate),
-    queryFn: () => getSmartSpendingSummary({ period, selectedDate, todayDate })
-  })
-
-  const selectMonth = (monthValue) => {
-    if (!monthValue) return
-    const [year, month] = monthValue.split('-').map(Number)
-    const preferredDay = Number(selectedDate.slice(8, 10))
-    const lastDay = new Date(year, month, 0).getDate()
-    const candidate = `${year}-${String(month).padStart(2, '0')}-${String(Math.min(preferredDay, lastDay)).padStart(2, '0')}`
-    setSelectedDate(candidate > todayDate ? todayDate : candidate)
-  }
-  const selectYear = (yearValue) => {
-    if (!yearValue) return
-    const year = Number(yearValue)
-    const month = Number(selectedDate.slice(5, 7))
-    const preferredDay = Number(selectedDate.slice(8, 10))
-    const lastDay = new Date(year, month, 0).getDate()
-    const candidate = `${year}-${String(month).padStart(2, '0')}-${String(Math.min(preferredDay, lastDay)).padStart(2, '0')}`
-    setSelectedDate(candidate > todayDate ? todayDate : candidate)
-  }
-  const selectDate = (dateValue) => {
-    if (dateValue && dateValue <= todayDate) setSelectedDate(dateValue)
-  }
-  const changeClass = (change) => change > 0
-    ? 'text-alert'
-    : change < 0
-      ? 'text-sage'
-      : 'text-gray-500 dark:text-gray-400'
-  const changeLabel = (change, percent) => {
-    if (change === 0) return 'Không đổi'
-    const sign = change > 0 ? '+' : '−'
-    const percentage = percent === null ? '' : ` (${Math.abs(percent)}%)`
-    return `${sign}${vnd(Math.abs(change))}${percentage}`
-  }
-
-  return (
-    <Card>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="flex items-center gap-2 font-bold text-ink dark:text-gray-100">
-            <span aria-hidden="true">✨</span> Tóm tắt thông minh
-          </h3>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Kỳ này: {data?.currentRange.label || selectedDate} · So sánh: {data?.previousRange.label || 'kỳ liền trước'}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-1 rounded-xl bg-mist p-1 dark:bg-gray-800" aria-label="Chọn khoảng thời gian">
-            {summaryPeriods.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={period === option.value}
-                onClick={() => setPeriod(option.value)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                  period === option.value
-                    ? 'bg-white text-ink shadow-sm dark:bg-gray-900 dark:text-gray-100'
-                    : 'text-gray-500 hover:text-ink dark:text-gray-400 dark:hover:text-white'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(period === 'day' || period === 'week') && (
-              <label className="sr-only" htmlFor="smart-summary-date">Chọn ngày</label>
-            )}
-            {period === 'day' || period === 'week' ? (
-              <input
-                id="smart-summary-date"
-                type="date"
-                value={selectedDate}
-                max={todayDate}
-                onChange={(event) => selectDate(event.target.value)}
-                aria-label={period === 'day' ? 'Chọn ngày cần xem' : 'Chọn ngày trong tuần cần xem'}
-                className="rounded-lg border border-gray-200 bg-mist px-3 py-1.5 text-xs font-semibold text-ink dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-              />
-            ) : period === 'month' ? (
-              <>
-                <label className="sr-only" htmlFor="smart-summary-month">Chọn tháng</label>
-                <input
-                  id="smart-summary-month"
-                  type="month"
-                  value={selectedDate.slice(0, 7)}
-                  max={todayDate.slice(0, 7)}
-                  onChange={(event) => selectMonth(event.target.value)}
-                  aria-label="Chọn tháng cần xem"
-                  className="rounded-lg border border-gray-200 bg-mist px-3 py-1.5 text-xs font-semibold text-ink dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                />
-              </>
-            ) : (
-              <>
-                <label className="sr-only" htmlFor="smart-summary-year">Chọn năm</label>
-                <input
-                  id="smart-summary-year"
-                  type="number"
-                  inputMode="numeric"
-                  min="1900"
-                  max={todayDate.slice(0, 4)}
-                  value={selectedDate.slice(0, 4)}
-                  onChange={(event) => selectYear(event.target.value)}
-                  aria-label="Chọn năm cần xem"
-                  className="w-24 rounded-lg border border-gray-200 bg-mist px-3 py-1.5 text-xs font-semibold text-ink dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                />
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => setSelectedDate(todayDate)}
-              disabled={selectedDate === todayDate}
-              className="rounded-lg bg-mist px-3 py-1.5 text-xs font-semibold text-ink hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
-            >
-              Hôm nay
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {period === 'day' && selectedDate === todayDate && (
-        <p className="mt-3 rounded-xl bg-amber/10 px-3 py-2 text-xs text-gray-600 dark:text-gray-300">
-          So sánh tổng chi cả ngày; giao dịch hiện chưa lưu giờ nên chưa thể so cùng thời điểm trong ngày.
-        </p>
-      )}
-
-      {isLoading ? (
-        <p className="mt-5 text-sm text-gray-500 dark:text-gray-400" role="status">Đang tổng hợp chi tiêu…</p>
-      ) : error ? (
-        <p className="mt-5 text-sm font-medium text-alert" role="alert">Không thể tải tóm tắt chi tiêu. Vui lòng thử lại.</p>
-      ) : data ? (
-        <>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-mist/70 p-3 dark:bg-gray-800/70">
-              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">Chi tiêu kỳ này</div>
-              <div className="mt-1 font-bold text-ink dark:text-gray-100">{vnd(data.currentTotal)}</div>
-              <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{data.currentRange.label}</div>
-            </div>
-            <div className="rounded-xl bg-mist/70 p-3 dark:bg-gray-800/70">
-              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">Kỳ so sánh</div>
-              <div className="mt-1 font-bold text-ink dark:text-gray-100">{vnd(data.previousTotal)}</div>
-              <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{data.previousRange.label}</div>
-            </div>
-            <div className="rounded-xl bg-mist/70 p-3 dark:bg-gray-800/70">
-              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">Chênh lệch</div>
-              <div className={`mt-1 font-bold ${changeClass(data.change)}`}>
-                {changeLabel(data.change, data.changePercent)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                {data.change > 0 ? 'Chi tiêu tăng' : data.change < 0 ? 'Chi tiêu giảm' : 'Không thay đổi'}
-              </div>
-            </div>
-          </div>
-
-          <p className="mt-4 rounded-xl border border-sage/20 bg-sage/5 px-3 py-2.5 text-sm font-medium text-ink dark:text-gray-100">
-            {data.insight}
-          </p>
-
-          {data.categories.length > 0 ? (
-            <div className="mt-4 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Chi tiết theo danh mục</h4>
-              {data.categories.map((category) => (
-                <div key={category.key} className="rounded-xl border border-gray-100 p-3 dark:border-gray-800">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-ink dark:text-gray-100">
-                        <span className="mr-1.5" aria-hidden="true">{category.icon}</span>{category.name}
-                        {category.status === 'new' && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:bg-blue-950 dark:text-blue-400">Mới phát sinh</span>}
-                        {category.status === 'stopped' && <span className="ml-2 rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">Không phát sinh kỳ này</span>}
-                      </div>
-                      <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Kỳ này {vnd(category.amount)} · Kỳ trước {vnd(category.previousAmount)}
-                      </div>
-                    </div>
-                    <span className={`shrink-0 text-xs font-bold ${changeClass(category.change)}`}>
-                      {changeLabel(category.change, category.changePercent)}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-mist dark:bg-gray-800" aria-label={`Tỷ trọng chi tiêu ${category.share}%`}>
-                      <div className="h-full rounded-full bg-sage" style={{ width: `${Math.min(category.share, 100)}%` }} />
-                    </div>
-                    <span className="w-9 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400">{category.share}%</span>
-                  </div>
-                  {(data.largestIncrease?.key === category.key || data.largestDecrease?.key === category.key) && (
-                    <div className="mt-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-                      {data.largestIncrease?.key === category.key ? 'Danh mục tăng nhiều nhất theo số tiền' : 'Danh mục giảm nhiều nhất theo số tiền'}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Không có khoản chi nào trong hai kỳ so sánh.</p>
-          )}
-        </>
-      ) : null}
-    </Card>
-  )
-}
-
 // DASHBOARD PAGE
 export function Dashboard() {
   const { data } = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
-  
-  const [viewMode, setViewMode] = useState('month') // 'today' | 'month' | 'year'
-  const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()))
-  const [selectedMonth, setSelectedMonth] = useState(String(new Date().getMonth() + 1).padStart(2, '0'))
 
   if (!data) return <div className="p-8 text-center text-gray-400">Đang tải dữ liệu tài chính...</div>
 
-  const { summary = {}, budgets = [], jars = [], spendingToday = [], structuredYears = [] } = data
+  const { summary = {}, budgets = [], jars = [] } = data
 
-  // Lấy dữ liệu của năm đang chọn
-  const currentYearData = structuredYears.find(y => y.year === selectedYear) || { totalYear: 0, months: [] }
+  // Sắp xếp hạn mức: ưu tiên mục đã vượt / sắp vượt lên đầu, lấy tối đa 3 mục tiêu biểu
+  const sortedBudgets = [...budgets].sort((a, b) => (b.percent_used || 0) - (a.percent_used || 0))
+  const spotlightBudgets = sortedBudgets.slice(0, 3)
+  const alertBudgetCount = budgets.filter((b) => b.warning_level === 'exceeded' || b.warning_level === 'warning').length
 
-  let currentChartData = []
-  let currentTotalHeading = 0
-
-  if (viewMode === 'today') {
-    currentChartData = spendingToday
-    currentTotalHeading = spendingToday.reduce((s, i) => s + i.amount, 0)
-  } else if (viewMode === 'month') {
-    const foundMonth = currentYearData.months.find(m => m.monthKey === selectedMonth)
-    currentChartData = foundMonth ? foundMonth.categories : []
-    currentTotalHeading = foundMonth ? foundMonth.total : 0
-  } else {
-    // Tổng cả năm: gộp tất cả danh mục trong năm đó lại
-    const yearCatsMap = {}
-    currentYearData.months.forEach(m => {
-      m.categories.forEach(c => {
-        if (!yearCatsMap[c.name]) yearCatsMap[c.name] = { name: c.name, icon: c.icon, amount: 0 }
-        yearCatsMap[c.name].amount += c.amount
-      })
-    })
-    currentChartData = Object.values(yearCatsMap).map(c => ({
-      ...c,
-      percentage: currentYearData.totalYear > 0 ? Math.round((c.amount / currentYearData.totalYear) * 100) : 0
-    }))
-    currentTotalHeading = currentYearData.totalYear
-  }
+  // Sắp xếp hũ: ưu tiên hũ đang tích lũy dở gần đạt mục tiêu lên đầu, lấy tối đa 3 hũ tiêu biểu
+  const sortedJars = [...jars].sort((a, b) => {
+    const pctA = a.target_amount > 0 ? a.current_amount / a.target_amount : 0
+    const pctB = b.target_amount > 0 ? b.current_amount / b.target_amount : 0
+    const doneA = pctA >= 1 ? 1 : 0
+    const doneB = pctB >= 1 ? 1 : 0
+    if (doneA !== doneB) return doneA - doneB
+    return pctB - pctA
+  })
+  const spotlightJars = sortedJars.slice(0, 3)
 
   return (
     <div className="space-y-6">
-      {/* Overview Metric Cards */}
+      {/* 1. Ba thẻ chỉ số tổng quan */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4 text-center">
-          <div className="text-xs font-semibold text-gray-400 uppercase">Tổng tiền</div>
-          <div className="text-sm sm:text-lg font-bold text-ink mt-1">
+        <Card className="p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Tổng tiền</span>
+            <span className="text-base" aria-hidden="true">💎</span>
+          </div>
+          <div className="text-lg sm:text-xl font-extrabold text-ink dark:text-gray-100 mt-1.5">
             {vnd(summary.totalMoney ?? (Number(summary.monthlyIncome || summary.totalIncome || 0) + Number(summary.savingsJarTotal || 0)))}
           </div>
+          <div className="text-[11px] text-gray-400 mt-1">Khả dụng + tất cả hũ tiết kiệm</div>
         </Card>
-        <Card className="p-4 text-center">
-          <div className="text-xs font-semibold text-gray-400 uppercase">Thu nhập khả dụng</div>
-          <div className="text-sm sm:text-lg font-bold text-sage mt-1">
+
+        <Card className="p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Thu nhập khả dụng</span>
+            <span className="text-base" aria-hidden="true">💰</span>
+          </div>
+          <div className="text-lg sm:text-xl font-extrabold text-sage mt-1.5">
             +{vnd(summary.monthlyIncome ?? summary.totalIncome ?? 0)}
           </div>
+          <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
+            <span>Số dư chưa phân bổ</span>
+            <Link to="/budgets" className="font-semibold text-sage hover:underline">Điều chỉnh →</Link>
+          </div>
         </Card>
-        <Card className="p-4 text-center">
-          <div className="text-xs font-semibold text-gray-400 uppercase">Hũ tiết kiệm</div>
-          <div className="text-sm sm:text-lg font-bold text-amber mt-1">
+
+        <Card className="p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Hũ tiết kiệm</span>
+            <span className="text-base" aria-hidden="true">🏺</span>
+          </div>
+          <div className="text-lg sm:text-xl font-extrabold text-amber mt-1.5">
             {vnd(summary.savingsJarTotal || 0)}
           </div>
+          <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
+            <span>{jars.length} hũ đang theo dõi</span>
+            <Link to="/jars" className="font-semibold text-sage hover:underline">Nạp / Rút →</Link>
+          </div>
         </Card>
       </div>
 
-      <SmartSpendingSummary />
+      {/* 2. Khối Phân tích & So sánh chi tiêu hợp nhất (kèm biểu đồ Donut) */}
+      <SpendingAnalytics />
 
-      {/* Spending Analytics Chart */}
-      <Card>
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
-        <div>
-          <h3 className="font-bold text-ink flex items-center gap-2">
-            <span>📊</span> Phân tích chi tiêu ({viewMode === 'today' ? 'Hôm nay' : viewMode === 'month' ? `Tháng ${Number(selectedMonth)}/${selectedYear}` : `Cả năm ${selectedYear}`})
-          </h3>
-          <p className="text-xs text-gray-400 mt-0.5">
-            Tổng chi kỳ này: <b className="text-alert">{vnd(currentTotalHeading)}</b>
-          </p>
-        </div>
+      {/* 3. Hai khối tóm tắt nổi bật: Ngân sách & Hũ tiết kiệm */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {/* Tóm tắt Ngân sách */}
+        <Card className="flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5 truncate">
+                  <span aria-hidden="true">⚡</span> Ngân sách nổi bật
+                </h3>
+                {budgets.length > 0 && (
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    alertBudgetCount > 0
+                      ? 'bg-alert/10 text-alert'
+                      : 'bg-sage/10 text-sage'
+                  }`}>
+                    {alertBudgetCount > 0 ? `${alertBudgetCount} cần chú ý` : 'Ổn định'}
+                  </span>
+                )}
+              </div>
+              <Link to="/budgets" className="shrink-0 text-xs font-bold text-sage hover:underline">
+                Xem tất cả{budgets.length > 0 ? ` (${budgets.length})` : ''} →
+              </Link>
+            </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Chỉ hiện thị bộ chọn Năm khi KHÔNG ở chế độ Hôm nay */}
-          {viewMode !== 'today' && (
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="bg-mist dark:bg-gray-800 text-ink dark:text-white text-xs font-bold px-3 py-1.5 rounded-xl outline-none border border-gray-200 dark:border-gray-700"
-            >
-              {structuredYears.map(y => (
-                <option key={y.year} value={y.year}>Năm {y.year}</option>
-              ))}
-            </select>
+            {spotlightBudgets.length > 0 ? (
+              <div className="space-y-3">
+                {spotlightBudgets.map((b) => (
+                  <div key={b.id ?? `${b.category_id}-${b.period_type}`} className="rounded-xl border border-gray-100 dark:border-gray-800 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm flex items-center gap-1.5 truncate">
+                        <span>{b.category?.icon || '📌'}</span> {b.category?.name || 'Khác'}
+                      </span>
+                      <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        b.period_type === 'daily'
+                          ? 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400'
+                          : 'bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400'
+                      }`}>
+                        {b.period_type === 'daily' ? 'Ngày' : 'Tháng'}
+                      </span>
+                    </div>
+                    <Bar pct={b.percent_used} cls={colorMap[b.warning_level]} />
+                    <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                      <span>{vnd(b.spent)} / {vnd(b.limit_amount)}</span>
+                      {b.is_exceeded ? (
+                        <span className="font-bold text-alert">Vượt {vnd(b.spent - b.limit_amount)}</span>
+                      ) : (
+                        <span className="font-bold text-gray-600 dark:text-gray-300">{b.percent_used}%</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl bg-mist/60 dark:bg-gray-800/50 p-5 text-center space-y-2">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Bạn chưa đặt hạn mức chi tiêu nào.</p>
+                <Link to="/budgets" className="inline-block text-xs font-bold text-sage hover:underline">
+                  + Thiết lập hạn mức đầu tiên
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {budgets.length > spotlightBudgets.length && (
+            <p className="mt-3 text-[11px] text-gray-400 text-right">
+              Còn {budgets.length - spotlightBudgets.length} hạn mức khác ở tab Ngân sách
+            </p>
           )}
+        </Card>
 
-          {/* Các nút chế độ xem: Hôm nay / Theo tháng / Cả năm */}
-          <div className="flex gap-1 p-1 bg-mist dark:bg-gray-800 rounded-xl">
-            <button
-              onClick={() => setViewMode('today')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                viewMode === 'today' ? 'bg-white dark:bg-gray-900 text-ink shadow-sm' : 'text-gray-400 hover:text-ink'
-              }`}
-            >
-              Hôm nay
-            </button>
-            <button
-              onClick={() => setViewMode('month')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                viewMode === 'month' ? 'bg-white dark:bg-gray-900 text-ink shadow-sm' : 'text-gray-400 hover:text-ink'
-              }`}
-            >
-              Theo tháng
-            </button>
-            <button
-              onClick={() => setViewMode('year')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                viewMode === 'year' ? 'bg-white dark:bg-gray-900 text-ink shadow-sm' : 'text-gray-400 hover:text-ink'
-              }`}
-            >
-              Cả năm
-            </button>
+        {/* Tóm tắt Hũ tiết kiệm */}
+        <Card className="flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="font-bold text-ink dark:text-gray-100 flex items-center gap-1.5">
+                <span aria-hidden="true">🏺</span> Tiến độ hũ tiết kiệm
+              </h3>
+              <Link to="/jars" className="shrink-0 text-xs font-bold text-sage hover:underline">
+                Xem tất cả{jars.length > 0 ? ` (${jars.length})` : ''} →
+              </Link>
+            </div>
+
+            {spotlightJars.length > 0 ? (
+              <div className="space-y-3">
+                {spotlightJars.map((j) => {
+                  const pct = j.target_amount > 0 ? Math.round((j.current_amount / j.target_amount) * 100) : 0
+                  return (
+                    <div key={j.id} className="rounded-xl border border-gray-100 dark:border-gray-800 p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm truncate">{j.name}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {j.allocation_percentage > 0 && (
+                            <span className="text-[10px] font-bold bg-mist dark:bg-gray-800 text-gray-600 dark:text-gray-300 px-1.5 py-0.5 rounded-md" title="Tỷ lệ tự động trích từ thu nhập">
+                              ⚡ {j.allocation_percentage}%
+                            </span>
+                          )}
+                          <span className="text-xs font-bold text-sage">{pct}%</span>
+                        </div>
+                      </div>
+                      <Bar pct={pct} cls="bg-sage" />
+                      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                        <span><b className="text-ink dark:text-gray-200">{vnd(j.current_amount)}</b> / {vnd(j.target_amount)}</span>
+                        {j.deadline && <span className="text-[11px]">Hạn {j.deadline}</span>}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl bg-mist/60 dark:bg-gray-800/50 p-5 text-center space-y-2">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Chưa có mục tiêu tích lũy nào được tạo.</p>
+                <Link to="/jars" className="inline-block text-xs font-bold text-sage hover:underline">
+                  + Tạo hũ tiết kiệm đầu tiên
+                </Link>
+              </div>
+            )}
           </div>
-        </div>
+
+          {jars.length > spotlightJars.length && (
+            <p className="mt-3 text-[11px] text-gray-400 text-right">
+              Còn {jars.length - spotlightJars.length} hũ khác ở tab Hũ tiết kiệm
+            </p>
+          )}
+        </Card>
       </div>
-
-        {/* Thanh chọn Tháng chuẩn thứ tự từ Tháng 1 -> Tháng 12 */}
-        {viewMode === 'month' && (
-          <div className="flex gap-1 overflow-x-auto pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
-            {currentYearData.months.map(m => (
-              <button
-                key={m.monthKey}
-                onClick={() => setSelectedMonth(m.monthKey)}
-                className={`px-3 py-1 text-xs font-semibold rounded-lg whitespace-nowrap transition-all ${
-                  selectedMonth === m.monthKey
-                    ? 'bg-sage text-white'
-                    : 'bg-mist dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700'
-                }`}
-              >
-                Tháng {m.monthNumber}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <CategorySpendingChart data={currentChartData} />
-      </Card>
-
-      {/* Daily/Monthly Budgets */}
-      <section>
-        <h3 className="font-bold text-ink mb-3 flex items-center gap-2">
-          <span>⚡</span> Hạn mức ngân sách
-        </h3>
-        <BudgetList items={budgets} />
-      </section>
-
-      {/* Savings Jars */}
-      <section>
-        <h3 className="font-bold text-ink mb-3 flex items-center gap-2">
-          <span>🏺</span> Các hũ tiết kiệm
-        </h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {jars.map((j) => (
-            <JarCard key={j.id} j={j} />
-          ))}
-        </div>
-      </section>
     </div>
   )
 }

@@ -210,72 +210,10 @@ export const getDashboard = async () => {
       }))
       const expenseTransactions = normalizedTransactions.filter((transaction) => transaction.type === 'expense')
       const todayStr = localTodayStr()
-      const todayMap = {}
-      let totalToday = 0
-
-      expenseTransactions.forEach((transaction) => {
-        const category = categories.find((item) => item.id === transaction.category_id)
-        const categoryName = category?.name || 'Khác'
-        const categoryIcon = category?.icon || '💸'
-        if (transaction.date === todayStr) {
-          totalToday += transaction.amount
-          if (!todayMap[categoryName]) todayMap[categoryName] = { name: categoryName, icon: categoryIcon, amount: 0 }
-          todayMap[categoryName].amount += transaction.amount
-        }
-      })
-
-      const yearsMap = {}
-      expenseTransactions.forEach((transaction) => {
-        if (!transaction.date || transaction.date.length < 7) return
-        const yearStr = transaction.date.slice(0, 4)
-        const monthStr = transaction.date.slice(5, 7)
-        if (!yearsMap[yearStr]) {
-          yearsMap[yearStr] = {}
-          for (let index = 1; index <= 12; index += 1) {
-            const monthKey = String(index).padStart(2, '0')
-            yearsMap[yearStr][monthKey] = { monthNumber: index, monthKey, total: 0, categories: {} }
-          }
-        }
-        const category = categories.find((item) => item.id === transaction.category_id)
-        const categoryName = category?.name || 'Khác'
-        const categoryIcon = category?.icon || '💸'
-        const monthData = yearsMap[yearStr][monthStr]
-        if (monthData) {
-          monthData.total += transaction.amount
-          if (!monthData.categories[categoryName]) monthData.categories[categoryName] = { name: categoryName, icon: categoryIcon, amount: 0 }
-          monthData.categories[categoryName].amount += transaction.amount
-        }
-      })
-
-      const currentYearStr = String(new Date().getFullYear())
-      if (!yearsMap[currentYearStr]) {
-        yearsMap[currentYearStr] = {}
-        for (let index = 1; index <= 12; index += 1) {
-          const monthKey = String(index).padStart(2, '0')
-          yearsMap[currentYearStr][monthKey] = { monthNumber: index, monthKey, total: 0, categories: {} }
-        }
-      }
-
-      const spendingToday = Object.values(todayMap).map((item) => ({
-        ...item,
-        percentage: totalToday > 0 ? Math.round((item.amount / totalToday) * 100) : 0
-      }))
-
-      const structuredYears = Object.keys(yearsMap).sort().reverse().map((yearStr) => {
-        const sortedMonths = Object.keys(yearsMap[yearStr]).sort().map((monthKey) => {
-          const monthData = yearsMap[yearStr][monthKey]
-          const formattedCategories = Object.values(monthData.categories).map((item) => ({
-            ...item,
-            percentage: monthData.total > 0 ? Math.round((item.amount / monthData.total) * 100) : 0
-          }))
-          return { ...monthData, categories: formattedCategories }
-        })
-        return {
-          year: yearStr,
-          totalYear: sortedMonths.reduce((total, month) => total + month.total, 0),
-          months: sortedMonths
-        }
-      })
+      const currentMonth = currentMonthStr()
+      const monthExpenseTotal = expenseTransactions
+        .filter((transaction) => typeof transaction.date === 'string' && transaction.date.slice(0, 7) === currentMonth)
+        .reduce((total, transaction) => total + (Number(transaction.amount) || 0), 0)
 
       const monthlyIncomeAmount = Number(monthlyIncome?.amount || 0)
       const savingsJarTotal = jars.reduce((total, jar) => total + Number(jar.currentAmount || 0), 0)
@@ -297,12 +235,10 @@ export const getDashboard = async () => {
           monthlyIncome: monthlyIncomeAmount,
           savingsJarTotal,
           totalIncome: monthlyIncomeAmount,
-          netSavings: monthlyIncomeAmount - (structuredYears[0]?.totalYear || 0)
+          netSavings: monthlyIncomeAmount - monthExpenseTotal
         },
         budgets: normalizedBudgets,
-        jars: jars.map(normalizeJar),
-        spendingToday,
-        structuredYears
+        jars: jars.map(normalizeJar)
       }
     }
   } catch (error) {
@@ -313,25 +249,6 @@ export const getDashboard = async () => {
   const db = loadDb()
   const todayStr = localTodayStr()
   const expenseTransactions = db.transactions.filter((transaction) => transaction.type === 'expense')
-  const todayMap = {}
-  let totalToday = 0
-
-  expenseTransactions.forEach((transaction) => {
-    const category = db.categories.find((item) => item.id === transaction.category_id)
-    const categoryName = category?.name || 'Khác'
-    const categoryIcon = category?.icon || '💸'
-    if (transaction.date === todayStr) {
-      totalToday += transaction.amount
-      if (!todayMap[categoryName]) todayMap[categoryName] = { name: categoryName, icon: categoryIcon, amount: 0 }
-      todayMap[categoryName].amount += transaction.amount
-    }
-  })
-
-  const spendingToday = Object.values(todayMap).map((item) => ({
-    ...item,
-    percentage: totalToday > 0 ? Math.round((item.amount / totalToday) * 100) : 0
-  }))
-
   const fallbackMonthlyIncome = Number(db.monthlyIncome || 0)
   const fallbackJarTotal = (db.jars || []).reduce((total, jar) => total + Number(jar.current_amount || 0), 0)
 
@@ -349,9 +266,7 @@ export const getDashboard = async () => {
       categories: db.categories,
       todayDate: todayStr
     }),
-    jars: db.jars || [],
-    spendingToday,
-    structuredYears: []
+    jars: db.jars || []
   })
 }
 
