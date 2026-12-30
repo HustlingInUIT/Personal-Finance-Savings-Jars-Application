@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -21,12 +22,14 @@ public class FinanceController {
     private final BudgetRepository budgetRepository;
     private final SavingsJarRepository jarRepository;
     private final MonthlyIncomeRepository incomeRepository;
+    private final Clock clock;
 
     public FinanceController(BudgetRepository budgetRepository, SavingsJarRepository jarRepository,
-                             MonthlyIncomeRepository incomeRepository) {
+                             MonthlyIncomeRepository incomeRepository, Clock clock) {
         this.budgetRepository = budgetRepository;
         this.jarRepository = jarRepository;
         this.incomeRepository = incomeRepository;
+        this.clock = clock;
     }
 
     @GetMapping("/budgets")
@@ -70,7 +73,7 @@ public class FinanceController {
 
         double amount = requestedAmount;
         double jarBalance = jar.getCurrentAmount() == null ? 0.0 : jar.getCurrentAmount();
-        String month = YearMonth.now().toString();
+        String month = YearMonth.now(clock).toString();
         MonthlyIncome income = incomeRepository.findByUserIdAndMonth(userId, month).orElseGet(() -> {
             MonthlyIncome created = new MonthlyIncome();
             created.setUserId(userId);
@@ -102,7 +105,7 @@ public class FinanceController {
     @PutMapping("/monthly-income")
     public MonthlyIncome setMonthlyIncome(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Long userId = authenticatedUserId(request);
-        String month = body.containsKey("month") ? String.valueOf(body.get("month")) : YearMonth.now().toString();
+        String month = body.containsKey("month") ? String.valueOf(body.get("month")) : YearMonth.now(clock).toString();
         double amount = Double.parseDouble(String.valueOf(body.getOrDefault("amount", 0)));
         MonthlyIncome income = incomeRepository.findByUserIdAndMonth(userId, month).orElseGet(MonthlyIncome::new);
         income.setUserId(userId);
@@ -114,7 +117,7 @@ public class FinanceController {
     @GetMapping("/monthly-income")
     public MonthlyIncome getMonthlyIncome(@RequestParam(required = false) String month, HttpServletRequest request) {
         Long userId = authenticatedUserId(request);
-        String selectedMonth = month == null || month.isBlank() ? YearMonth.now().toString() : month;
+        String selectedMonth = month == null || month.isBlank() ? YearMonth.now(clock).toString() : month;
         return incomeRepository.findByUserIdAndMonth(userId, selectedMonth).orElseGet(MonthlyIncome::new);
     }
 

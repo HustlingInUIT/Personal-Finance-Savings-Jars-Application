@@ -1,6 +1,7 @@
 // api.js
 import { getSmartSpendingSummary as buildSmartSpendingSummary } from './spendingSummary.js'
 import { computeBudgetUsage } from './budgetUsage.js'
+import { localDateKey, localMonthKey } from './dateUtils.js'
 
 const API_URL = 'http://localhost:8080/api'
 
@@ -55,12 +56,9 @@ const apiFetch = async (path, options = {}) => {
 
 const STORAGE_KEY = 'fintrack_local_db_v1'
 const DB_KEY = 'PERSONAL_FINANCE_DB_V1'
-const todayStr = () => new Date().toISOString().slice(0, 10)
-const localTodayStr = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-const currentMonthStr = () => new Date().toISOString().slice(0, 7) // "YYYY-MM"
+const todayStr = localDateKey
+const localTodayStr = localDateKey
+const currentMonthStr = localMonthKey // "YYYY-MM"
 
 const defaultDb = {
   categories: [
@@ -194,7 +192,7 @@ export const getDashboard = async () => {
         apiFetch('/categories'),
         apiFetch('/finance/budgets'),
         apiFetch('/finance/jars'),
-        apiFetch(`/finance/monthly-income?month=${new Date().toISOString().slice(0, 7)}`)
+        apiFetch(`/finance/monthly-income?month=${currentMonthStr()}`)
       ])
 
       const normalizedTransactions = transactions.map((transaction) => ({
@@ -386,6 +384,6 @@ export const setMonthlyIncome = (amount) => apiFetch('/finance/monthly-income', 
   method: 'PUT',
   body: JSON.stringify({
     amount,
-    month: new Date().toISOString().slice(0, 7)
+    month: currentMonthStr()
   })
 })

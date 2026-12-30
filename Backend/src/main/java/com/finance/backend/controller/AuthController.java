@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.finance.backend.entity.Category;
 import com.finance.backend.repository.CategoryRepository;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Map;
 
@@ -23,11 +24,14 @@ public class AuthController {
     private final UserAccountRepository repository;
     private final JwtService jwtService;
     private final CategoryRepository categoryRepository;
+    private final Clock clock;
 
-    public AuthController(UserAccountRepository repository, CategoryRepository categoryRepository, JwtService jwtService) {
+    public AuthController(UserAccountRepository repository, CategoryRepository categoryRepository, JwtService jwtService,
+                          Clock clock) {
         this.repository = repository;
         this.categoryRepository = categoryRepository;
         this.jwtService = jwtService;
+        this.clock = clock;
     }
 
     public record RegisterRequest(String username, String password, String fullName, LocalDate birthDate,
@@ -49,7 +53,7 @@ public class AuthController {
         if (password == null || password.length() < 6)
             return badRequest("Mật khẩu cần ít nhất 6 ký tự.");
         if (fullName.isEmpty()) return badRequest("Vui lòng nhập họ tên.");
-        if (request.birthDate() == null || request.birthDate().isAfter(LocalDate.now()))
+        if (request.birthDate() == null || request.birthDate().isAfter(LocalDate.now(clock)))
             return badRequest("Ngày sinh không hợp lệ.");
         if (request.pincode() == null || !request.pincode().matches("\\d{4,6}"))
             return badRequest("Mã PIN khôi phục phải gồm 4–6 chữ số.");

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { localDateKey } from './dateUtils'
 
 const API_URL = 'http://localhost:8080/api/auth'
 
@@ -141,7 +142,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
                 <input className={inputClass} value={register.fullName} onChange={(e) => setRegister({ ...register, fullName: e.target.value })} required />
               </label>
               <label className={labelClass}>Ngày sinh <span className="text-alert">*</span>
-                <input type="date" className={inputClass} max={new Date().toISOString().slice(0, 10)} value={register.birthDate} onChange={(e) => setRegister({ ...register, birthDate: e.target.value })} required />
+                <input type="date" className={inputClass} max={localDateKey()} value={register.birthDate} onChange={(e) => setRegister({ ...register, birthDate: e.target.value })} required />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={labelClass}>Email (không bắt buộc)

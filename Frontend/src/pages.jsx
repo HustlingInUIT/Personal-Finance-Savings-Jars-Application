@@ -16,6 +16,7 @@ import {
   deleteCategory,
   setMonthlyIncome
 } from './api'
+import { localDateKey } from './dateUtils'
 
 const vnd = (n) => (n || 0).toLocaleString('vi-VN') + ' đ'
 const colorMap = { ok: 'bg-sage', warning: 'bg-amber', exceeded: 'bg-alert' }
@@ -140,11 +141,6 @@ const summaryPeriods = [
   { value: 'month', label: 'Tháng' },
   { value: 'year', label: 'Năm' }
 ]
-
-const localDateKey = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
 
 function SmartSpendingSummary() {
   const [period, setPeriod] = useState('month')

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addTransaction, getCategories } from './api'
+import { localDateKey } from './dateUtils'
 
 const QUICK_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000]
 
@@ -14,7 +15,7 @@ export default function QuickAdd({ onClose }) {
   const [f, setF] = useState({
     category_id: null,
     note: '',
-    date: new Date().toISOString().slice(0, 10)
+    date: localDateKey()
   })
 
   const m = useMutation({
