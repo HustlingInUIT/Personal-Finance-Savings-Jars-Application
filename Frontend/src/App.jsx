@@ -1,18 +1,85 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Route, Routes } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import { AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, isTokenExpired } from './api'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, getDashboard, isTokenExpired } from './api'
 import { Dashboard, Transactions, Budgets, Jars } from './pages'
 import QuickAdd from './QuickAdd'
 import AuthPage from './AuthPage'
 import { BackgroundEffect, PersonalizePanel, usePersonalization } from './Personalize'
 
 const navItems = [
-  { to: '/', icon: '📊', label: 'Tổng quan', shortLabel: 'Tổng quan' },
-  { to: '/transactions', icon: '📑', label: 'Giao dịch', shortLabel: 'Giao dịch' },
-  { to: '/budgets', icon: '⚡', label: 'Ngân sách', shortLabel: 'Ngân sách' },
-  { to: '/jars', icon: '🏺', label: 'Hũ tiết kiệm', shortLabel: 'Hũ tiết kiệm' }
+  { to: '/', icon: '📊', label: 'Tổng quan', shortLabel: 'Tổng quan', subtitle: 'Toàn cảnh tài chính cá nhân của bạn' },
+  { to: '/transactions', icon: '📑', label: 'Giao dịch', shortLabel: 'Giao dịch', subtitle: 'Theo dõi và quản lý thu chi hàng ngày' },
+  { to: '/budgets', icon: '⚡', label: 'Ngân sách', shortLabel: 'Ngân sách', subtitle: 'Thiết lập hạn mức và kiểm soát chi tiêu' },
+  { to: '/jars', icon: '🏺', label: 'Hũ tiết kiệm', shortLabel: 'Hũ tiết kiệm', subtitle: 'Tích lũy cho các mục tiêu quan trọng' }
 ]
+
+const WEEKDAYS_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
+
+function formatTodayVi() {
+  const now = new Date()
+  const day = String(now.getDate()).padStart(2, '0')
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  return `${WEEKDAYS_VI[now.getDay()]}, ${day}/${month}/${now.getFullYear()}`
+}
+
+function ContentTopBar() {
+  const { pathname } = useLocation()
+  const { data } = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
+
+  const activeItem = navItems.find((item) => item.to === pathname) || navItems[0]
+  const budgets = data?.budgets || []
+  const exceededCount = budgets.filter((b) => b.warning_level === 'exceeded').length
+  const warningCount = budgets.filter((b) => b.warning_level === 'warning').length
+  const alertTotal = exceededCount + warningCount
+
+  return (
+    <div className="hidden lg:flex items-center justify-between gap-4 mb-5 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-5 py-3 shadow-sm transition-colors">
+      <div className="flex items-center gap-3 min-w-0">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-lg" aria-hidden="true">
+          {activeItem.icon}
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-extrabold text-ink leading-tight truncate">{activeItem.label}</h2>
+          <p className="text-xs text-gray-400 truncate">{activeItem.subtitle}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2.5 shrink-0">
+        {alertTotal > 0 ? (
+          <Link
+            to="/budgets"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-opacity hover:opacity-85 ${
+              exceededCount > 0
+                ? 'bg-alert/15 text-alert'
+                : 'bg-amber/15 text-amber'
+            }`}
+          >
+            <span aria-hidden="true">⚠️</span>
+            <span>
+              {exceededCount > 0
+                ? `${exceededCount} hạn mức đã vượt`
+                : `${warningCount} hạn mức sắp vượt`}
+            </span>
+          </Link>
+        ) : budgets.length > 0 ? (
+          <Link
+            to="/budgets"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sage/10 px-3 py-1.5 text-xs font-bold text-sage hover:opacity-85 transition-opacity"
+          >
+            <span aria-hidden="true">✓</span>
+            <span>Ngân sách ổn định</span>
+          </Link>
+        ) : null}
+
+        <div className="inline-flex items-center gap-1.5 rounded-xl bg-mist dark:bg-gray-800 px-3 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+          <span aria-hidden="true">📅</span>
+          <span>{formatTodayVi()}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function AccountMenu({
   displayName, username, userInitial, accentColor, isDark, setIsDark,
@@ -319,10 +386,11 @@ export default function App() {
           </header>
 
           <main
-            className={`mx-auto w-full p-4 sm:p-6 lg:px-8 lg:py-6 pb-28 lg:pb-10 transition-[max-width] duration-200 ${
+            className={`mx-auto w-full p-4 sm:p-6 lg:px-8 lg:py-5 pb-28 lg:pb-10 transition-[max-width] duration-200 ${
               preferences.layoutWidth === 'compact' ? 'max-w-4xl' : 'max-w-none'
             }`}
           >
+            <ContentTopBar />
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/transactions" element={<Transactions />} />
