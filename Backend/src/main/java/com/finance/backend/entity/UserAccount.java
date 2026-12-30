@@ -28,7 +28,7 @@ public class UserAccount {
     @Column(nullable = false)
     private String passwordHash;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, columnDefinition = "nvarchar(100)")
     private String fullName;
 
     @Column(nullable = false)

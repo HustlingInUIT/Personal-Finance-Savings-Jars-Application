@@ -213,7 +213,7 @@ export default function BudgetsPage() {
               className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
                 tab === v
                   ? 'bg-ink text-white shadow-xs'
-                  : 'bg-white dark:bg-gray-900 text-gray-500 hover:bg-mist dark:hover:bg-gray-800'
+                  : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300 hover:bg-mist dark:hover:bg-gray-800'
               }`}
             >
               {l}
