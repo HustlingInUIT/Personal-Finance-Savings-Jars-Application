@@ -1,0 +1,24 @@
+export const vnd = (n) => (Number(n) || 0).toLocaleString('vi-VN') + ' đ'
+
+export const colorMap = {
+  ok: 'bg-sage',
+  warning: 'bg-amber',
+  exceeded: 'bg-alert'
+}
+
+export const Bar = ({ pct, cls }) => (
+  <div className="h-2.5 rounded-full bg-mist dark:bg-gray-800 overflow-hidden">
+    <div
+      className={`h-full transition-all duration-300 ${cls}`}
+      style={{ width: `${Math.min(Math.max(Number(pct) || 0, 0), 100)}%` }}
+    />
+  </div>
+)
+
+export const Card = ({ children, className = '' }) => (
+  <div
+    className={`bg-white dark:bg-gray-900 text-ink dark:text-gray-100 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 transition-colors ${className}`}
+  >
+    {children}
+  </div>
+)

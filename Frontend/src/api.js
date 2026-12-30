@@ -189,6 +189,11 @@ export const addTransaction = ({ category_id, categoryId, ...rest }) => apiFetch
   body: JSON.stringify({ ...rest, categoryId: categoryId ?? category_id })
 })
 
+export const updateTransaction = ({ id, category_id, categoryId, ...rest }) => apiFetch(`/transactions/${id}`, {
+  method: 'PUT',
+  body: JSON.stringify({ ...rest, categoryId: categoryId ?? category_id })
+})
+
 export const deleteTransaction = (id) => apiFetch(`/transactions/${id}`, {
   method: 'DELETE'
 })
@@ -279,6 +284,19 @@ export const addBudget = (budget) => apiFetch('/finance/budgets', {
   })
 })
 
+export const updateBudget = ({ id, ...budget }) => apiFetch(`/finance/budgets/${id}`, {
+  method: 'PUT',
+  body: JSON.stringify({
+    categoryId: budget.category_id,
+    limitAmount: budget.limit_amount,
+    periodType: budget.period_type
+  })
+})
+
+export const deleteBudget = (id) => apiFetch(`/finance/budgets/${id}`, {
+  method: 'DELETE'
+})
+
 export const getJars = async () => {
   const jars = await apiFetch('/finance/jars')
   return (jars || []).map(normalizeJar)
@@ -293,6 +311,20 @@ export const createJar = (jar) => apiFetch('/finance/jars', {
     allocationPercentage: jar.allocation_percentage,
     deadline: jar.deadline
   })
+})
+
+export const updateJar = ({ id, ...jar }) => apiFetch(`/finance/jars/${id}`, {
+  method: 'PUT',
+  body: JSON.stringify({
+    name: jar.name,
+    targetAmount: jar.target_amount,
+    allocationPercentage: jar.allocation_percentage,
+    deadline: jar.deadline
+  })
+})
+
+export const deleteJar = (id) => apiFetch(`/finance/jars/${id}`, {
+  method: 'DELETE'
 })
 
 export const moveJar = ({ id, amount }) => apiFetch(`/finance/jars/${id}/move`, {

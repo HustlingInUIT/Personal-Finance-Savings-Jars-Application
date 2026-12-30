@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createJar, getJars } from '../api'
+import { useFeedback } from '../Feedback'
+import JarCard from '../components/JarCard'
+import { Card } from '../components/ui'
+
+export default function JarsPage() {
+  const qc = useQueryClient()
+  const { toast } = useFeedback()
+  const { data: jars = [], isLoading } = useQuery({ queryKey: ['jars'], queryFn: getJars })
+
+  const [f, setF] = useState({ name: '', target_amount: '', allocation_percentage: 0, deadline: '' })
+
+  const m = useMutation({
+    mutationFn: createJar,
+    onSuccess: () => {
+      qc.invalidateQueries()
+      setF({ name: '', target_amount: '', allocation_percentage: 0, deadline: '' })
+      toast.success('Đã tạo hũ tiết kiệm mới!')
+    }
+  })
+
+  const totalAllocatedPct = jars.reduce((sum, jar) => sum + (Number(jar.allocation_percentage) || 0), 0)
+  const remainingPct = Math.max(0, 100 - totalAllocatedPct)
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+          <h3 className="font-bold text-ink">Tạo Hũ tiết kiệm mới</h3>
+          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+            Đang tự trích: <b className="text-sage">{totalAllocatedPct}%</b> · Còn lại: <b>{remainingPct}%</b>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+          <input
+            placeholder="Tên hũ (Ví dụ: Mua Laptop, Đi du lịch...)"
+            value={f.name}
+            onChange={(e) => setF({ ...f, name: e.target.value })}
+            className="border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 text-ink outline-none focus:border-sage"
+          />
+          <input
+            placeholder="Mục tiêu tích lũy (VNĐ)"
+            inputMode="numeric"
+            value={f.target_amount ? Number(f.target_amount).toLocaleString('vi-VN') : ''}
+            onChange={(e) => setF({ ...f, target_amount: e.target.value.replace(/\D/g, '') })}
+            className="border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 text-ink outline-none focus:border-sage"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+              Tự động trích từ Thu Nhập (%)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max={remainingPct}
+              value={f.allocation_percentage}
+              onChange={(e) => setF({ ...f, allocation_percentage: Number(e.target.value) })}
+              className="w-full border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 text-ink outline-none focus:border-sage"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+              Hạn dự kiến (nếu có)
+            </label>
+            <input
+              type="date"
+              value={f.deadline}
+              onChange={(e) => setF({ ...f, deadline: e.target.value })}
+              className="w-full border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 text-ink outline-none focus:border-sage"
+            />
+          </div>
+          <div className="flex items-end">
+            <button
+              type="button"
+              disabled={!f.name.trim() || !Number(f.target_amount) || m.isPending}
+              onClick={() => m.mutate({ ...f, target_amount: Number(f.target_amount) })}
+              className="w-full bg-sage text-white rounded-xl py-2.5 font-bold text-sm disabled:opacity-40 hover:bg-sage/90 transition-all shadow-sm cursor-pointer"
+            >
+              {m.isPending ? 'Đang tạo...' : 'Tạo hũ ngay'}
+            </button>
+          </div>
+        </div>
+        {m.error && <p role="alert" className="text-alert text-xs font-medium mt-3">{m.error.message}</p>}
+      </Card>
+
+      {isLoading ? (
+        <Card className="py-10 text-center text-sm text-gray-400">Đang tải danh sách hũ tiết kiệm...</Card>
+      ) : jars.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {jars.map((j) => (
+            <JarCard
+              key={j.id}
+              j={j}
+              otherAllocatedPct={totalAllocatedPct - (Number(j.allocation_percentage) || 0)}
+            />
+          ))}
+        </div>
+      ) : (
+        <Card className="py-10 text-center space-y-1">
+          <div className="text-3xl" aria-hidden="true">🏺</div>
+          <p className="font-bold text-sm text-ink">Bạn chưa có hũ tiết kiệm nào</p>
+          <p className="text-xs text-gray-400">Tạo hũ ở khung phía trên để bắt đầu tích lũy cho mục tiêu của bạn.</p>
+        </Card>
+      )}
+    </div>
+  )
+}

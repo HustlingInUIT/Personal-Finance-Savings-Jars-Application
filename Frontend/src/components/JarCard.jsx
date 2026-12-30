@@ -1,0 +1,271 @@
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { deleteJar, updateJar } from '../api'
+import { useFeedback } from '../Feedback'
+import JarMoveModal from '../JarMoveModal'
+import { Bar, Card, vnd } from './ui'
+
+function JarEditModal({ jar, maxAllocationPct, onClose }) {
+  const qc = useQueryClient()
+  const { toast } = useFeedback()
+
+  const [name, setName] = useState(jar.name || '')
+  const [targetRaw, setTargetRaw] = useState(String(Math.round(Number(jar.target_amount) || 0)))
+  const [allocationPct, setAllocationPct] = useState(Number(jar.allocation_percentage) || 0)
+  const [deadline, setDeadline] = useState(jar.deadline || '')
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  const m = useMutation({
+    mutationFn: updateJar,
+    onSuccess: () => {
+      qc.invalidateQueries()
+      toast.success(`Đã cập nhật hũ "${name.trim()}"!`)
+      onClose()
+    }
+  })
+
+  const numericTarget = Number(targetRaw) || 0
+  const validPct = allocationPct >= 0 && allocationPct <= maxAllocationPct
+  const isValid = Boolean(name.trim()) && numericTarget > 0 && validPct
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    if (!isValid || m.isPending) return
+    m.mutate({
+      id: jar.id,
+      name: name.trim(),
+      target_amount: numericTarget,
+      allocation_percentage: allocationPct,
+      deadline
+    })
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 animate-fadeIn"
+      onClick={onClose}
+    >
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Chỉnh sửa hũ ${jar.name}`}
+        onSubmit={handleSubmit}
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-md rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 text-ink dark:text-gray-100 space-y-4 shadow-2xl animate-modalPop"
+      >
+        <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
+          <h3 className="font-bold text-lg text-ink">Chỉnh sửa hũ tiết kiệm</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng hộp thoại"
+            className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="jar-edit-name" className="mb-1 block text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+              Tên hũ
+            </label>
+            <input
+              id="jar-edit-name"
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Ví dụ: Quỹ khẩn cấp..."
+              className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-2.5 text-sm text-ink outline-none focus:border-sage"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="jar-edit-target" className="mb-1 block text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+              Mục tiêu tích lũy (VNĐ)
+            </label>
+            <input
+              id="jar-edit-target"
+              inputMode="numeric"
+              value={targetRaw ? Number(targetRaw).toLocaleString('vi-VN') : ''}
+              onChange={(event) => setTargetRaw(event.target.value.replace(/\D/g, ''))}
+              className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-2.5 text-sm font-bold text-ink outline-none focus:border-sage"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="jar-edit-pct" className="mb-1 block text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+                Tự trích thu nhập (tối đa {maxAllocationPct}%)
+              </label>
+              <input
+                id="jar-edit-pct"
+                type="number"
+                min="0"
+                max={maxAllocationPct}
+                value={allocationPct}
+                onChange={(event) => setAllocationPct(Number(event.target.value))}
+                className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-2.5 text-sm text-ink outline-none focus:border-sage"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="jar-edit-deadline" className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+                  Hạn dự kiến
+                </label>
+                {deadline && (
+                  <button
+                    type="button"
+                    onClick={() => setDeadline('')}
+                    className="text-[11px] font-semibold text-alert hover:underline cursor-pointer"
+                  >
+                    Bỏ hạn
+                  </button>
+                )}
+              </div>
+              <input
+                id="jar-edit-deadline"
+                type="date"
+                value={deadline}
+                onChange={(event) => setDeadline(event.target.value)}
+                className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-2.5 text-sm text-ink outline-none focus:border-sage"
+              />
+            </div>
+          </div>
+        </div>
+
+        {!validPct && (
+          <p role="alert" className="text-xs font-semibold text-alert">
+            Tỷ lệ tự động trích cho hũ này cần nằm trong khoảng 0% – {maxAllocationPct}%.
+          </p>
+        )}
+        {m.error && <p role="alert" className="text-xs font-semibold text-alert">{m.error.message}</p>}
+
+        <button
+          type="submit"
+          disabled={!isValid || m.isPending}
+          className="w-full rounded-xl bg-sage hover:bg-sage/90 py-3 font-bold text-white shadow-md transition-all disabled:opacity-40 cursor-pointer"
+        >
+          {m.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+        </button>
+      </form>
+    </div>,
+    document.body
+  )
+}
+
+export default function JarCard({ j, otherAllocatedPct = 0 }) {
+  const qc = useQueryClient()
+  const { toast, confirmDialog } = useFeedback()
+  const [moveMode, setMoveMode] = useState(null)
+  const [editing, setEditing] = useState(false)
+
+  const pct = j.target_amount > 0 ? Math.round((j.current_amount / j.target_amount) * 100) : 0
+  const maxAllocationPct = Math.max(0, 100 - otherAllocatedPct)
+
+  const delM = useMutation({
+    mutationFn: deleteJar,
+    onSuccess: () => {
+      qc.invalidateQueries()
+      toast.success(
+        j.current_amount > 0
+          ? `Đã xóa hũ "${j.name}" và hoàn ${vnd(j.current_amount)} về thu nhập khả dụng.`
+          : `Đã xóa hũ "${j.name}".`
+      )
+    },
+    onError: (err) => toast.error(err.message)
+  })
+
+  const handleDelete = async () => {
+    const balanceNote =
+      j.current_amount > 0
+        ? ` Số dư ${vnd(j.current_amount)} đang có trong hũ sẽ được hoàn lại toàn bộ vào Thu nhập khả dụng tháng này.`
+        : ''
+    const ok = await confirmDialog({
+      title: `Xóa hũ "${j.name}"?`,
+      message: `Bạn có chắc muốn xóa hũ tiết kiệm này?${balanceNote}`,
+      confirmLabel: 'Xóa hũ'
+    })
+    if (ok) delM.mutate(j.id)
+  }
+
+  return (
+    <>
+      <Card className="flex flex-col justify-between space-y-3">
+        <div className="space-y-2">
+          <div className="flex justify-between items-start gap-2">
+            <h4 className="font-bold text-ink text-base truncate">{j.name}</h4>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="text-xs font-bold bg-sage/10 text-sage px-2 py-0.5 rounded-lg">{pct}%</span>
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                aria-label={`Chỉnh sửa hũ ${j.name}`}
+                title="Chỉnh sửa hũ"
+                className="rounded-lg p-1 text-xs text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                aria-label={`Xóa hũ ${j.name}`}
+                title="Xóa hũ"
+                className="rounded-lg p-1 text-xs text-gray-400 hover:bg-alert/10 hover:text-alert transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <Bar pct={pct} cls="bg-sage" />
+          <div className="text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
+            <div>
+              Đã tích lũy: <b className="text-ink">{vnd(j.current_amount)}</b> / {vnd(j.target_amount)}
+            </div>
+            {j.deadline && <div>Hạn hoàn thành: {j.deadline}</div>}
+            {j.allocation_percentage > 0 && (
+              <div className="text-sage font-medium">
+                ⚡ Tự động trích {j.allocation_percentage}% khi có thu nhập
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <button
+            type="button"
+            onClick={() => setMoveMode('deposit')}
+            className="flex-1 py-2 rounded-xl bg-sage hover:bg-sage/90 text-white font-bold text-xs transition-all cursor-pointer"
+          >
+            + Nạp tiền
+          </button>
+          <button
+            type="button"
+            onClick={() => setMoveMode('withdraw')}
+            className="flex-1 py-2 rounded-xl bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink font-bold text-xs transition-all cursor-pointer"
+          >
+            - Rút tiền
+          </button>
+        </div>
+      </Card>
+
+      {moveMode && <JarMoveModal jar={j} initialMode={moveMode} onClose={() => setMoveMode(null)} />}
+      {editing && (
+        <JarEditModal
+          jar={j}
+          maxAllocationPct={maxAllocationPct}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </>
+  )
+}

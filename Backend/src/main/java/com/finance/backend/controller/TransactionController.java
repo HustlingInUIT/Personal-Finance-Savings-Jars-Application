@@ -31,6 +31,11 @@ public class TransactionController {
         return transactionService.create(transaction, authenticatedUserId(request));
     }
 
+    @PutMapping("/{id}")
+    public Transaction updateTransaction(@PathVariable Long id, @RequestBody Transaction transaction, HttpServletRequest request) {
+        return transactionService.update(id, transaction, authenticatedUserId(request));
+    }
+
     @DeleteMapping("/{id}")
     public void deleteTransaction(@PathVariable Long id, HttpServletRequest request) {
         transactionService.delete(id, authenticatedUserId(request));

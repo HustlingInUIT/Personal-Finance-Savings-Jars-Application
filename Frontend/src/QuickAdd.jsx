@@ -1,23 +1,27 @@
 // QuickAdd.jsx
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { addTransaction, getCategories } from './api'
+import { addTransaction, updateTransaction, getCategories } from './api'
 import { localDateKey } from './dateUtils'
 import { useFeedback } from './Feedback'
 
 const QUICK_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000]
 
-export default function QuickAdd({ onClose }) {
+export default function QuickAdd({ onClose, initialTransaction = null }) {
+  const isEditing = Boolean(initialTransaction?.id)
   const qc = useQueryClient()
   const { toast } = useFeedback()
   const { data: cats = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories })
 
-  const [type, setType] = useState('expense')
-  const [amountRaw, setAmountRaw] = useState('')
+  const [type, setType] = useState(initialTransaction?.type || 'expense')
+  const [amountRaw, setAmountRaw] = useState(
+    initialTransaction?.amount ? String(Math.round(Number(initialTransaction.amount))) : ''
+  )
   const [f, setF] = useState({
-    category_id: null,
-    note: '',
-    date: localDateKey()
+    category_id: initialTransaction?.category_id ?? initialTransaction?.categoryId ?? null,
+    note: initialTransaction?.note || '',
+    date: initialTransaction?.date || localDateKey()
   })
 
   useEffect(() => {
@@ -29,14 +33,19 @@ export default function QuickAdd({ onClose }) {
   }, [onClose])
 
   const m = useMutation({
-    mutationFn: addTransaction,
+    mutationFn: (payload) =>
+      isEditing ? updateTransaction({ id: initialTransaction.id, ...payload }) : addTransaction(payload),
     onSuccess: () => {
       qc.invalidateQueries()
-      toast.success(
-        type === 'income'
-          ? 'Đã ghi nhận khoản thu & cập nhật số dư!'
-          : 'Đã lưu khoản chi tiêu mới!'
-      )
+      if (isEditing) {
+        toast.success('Đã cập nhật giao dịch!')
+      } else {
+        toast.success(
+          type === 'income'
+            ? 'Đã ghi nhận khoản thu & cập nhật số dư!'
+            : 'Đã lưu khoản chi tiêu mới!'
+        )
+      }
       onClose()
     }
   })
@@ -66,7 +75,7 @@ export default function QuickAdd({ onClose }) {
     m.mutate({ ...f, type, amount: numericAmount })
   }
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 animate-fadeIn"
       onClick={onClose}
@@ -74,18 +83,20 @@ export default function QuickAdd({ onClose }) {
       <form
         role="dialog"
         aria-modal="true"
-        aria-label="Thêm giao dịch"
+        aria-label={isEditing ? 'Chỉnh sửa giao dịch' : 'Thêm giao dịch'}
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 text-ink dark:text-gray-100 p-5 space-y-4 shadow-2xl animate-modalPop"
       >
         <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-3">
-          <h3 className="font-bold text-lg text-ink">Thêm giao dịch mới</h3>
+          <h3 className="font-bold text-lg text-ink">
+            {isEditing ? 'Chỉnh sửa giao dịch' : 'Thêm giao dịch mới'}
+          </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors"
+            className="rounded-lg p-1.5 text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -101,7 +112,7 @@ export default function QuickAdd({ onClose }) {
                 setType(v)
                 setF({ ...f, category_id: null })
               }}
-              className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
+              className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all cursor-pointer ${
                 type === v
                   ? 'bg-white dark:bg-gray-900 text-ink shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:text-ink'
@@ -126,7 +137,7 @@ export default function QuickAdd({ onClose }) {
                     key={c.id}
                     type="button"
                     onClick={() => setF({ ...f, category_id: c.id })}
-                    className={`flex flex-col items-center p-2.5 rounded-xl border text-xs font-semibold transition-all ${
+                    className={`flex flex-col items-center p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                       selected
                         ? 'border-sage bg-sage/15 text-sage ring-2 ring-sage/25'
                         : 'border-gray-100 dark:border-gray-800 bg-mist/60 dark:bg-gray-800/70 hover:bg-mist dark:hover:bg-gray-800 text-ink'
@@ -173,7 +184,7 @@ export default function QuickAdd({ onClose }) {
                 key={amt}
                 type="button"
                 onClick={() => addQuickAmount(amt)}
-                className="text-xs px-2.5 py-1 rounded-lg bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink font-semibold transition-colors"
+                className="text-xs px-2.5 py-1 rounded-lg bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink font-semibold transition-colors cursor-pointer"
               >
                 +{amt >= 1000 ? `${amt / 1000}k` : amt}
               </button>
@@ -182,7 +193,7 @@ export default function QuickAdd({ onClose }) {
               <button
                 type="button"
                 onClick={() => setAmountRaw('')}
-                className="text-xs px-2.5 py-1 rounded-lg bg-alert/10 hover:bg-alert/20 text-alert font-bold ml-auto transition-colors"
+                className="text-xs px-2.5 py-1 rounded-lg bg-alert/10 hover:bg-alert/20 text-alert font-bold ml-auto transition-colors cursor-pointer"
               >
                 Xóa
               </button>
@@ -225,9 +236,11 @@ export default function QuickAdd({ onClose }) {
           </div>
         </div>
 
-        {type === 'income' && (
+        {(type === 'income' || initialTransaction?.type === 'income') && (
           <p className="rounded-xl bg-sage/10 px-3 py-2 text-xs font-medium text-sage">
-            ⚡ Khoản thu này sẽ tự động cộng vào thu nhập khả dụng và trích % vào các hũ tiết kiệm (nếu có).
+            ⚡ {isEditing
+              ? 'Số dư thu nhập khả dụng và phần tự trích vào hũ sẽ được tính toán lại tương ứng.'
+              : 'Khoản thu này sẽ tự động cộng vào thu nhập khả dụng và trích % vào các hũ tiết kiệm (nếu có).'}
           </p>
         )}
 
@@ -238,9 +251,10 @@ export default function QuickAdd({ onClose }) {
           disabled={!isValid || m.isPending}
           className="w-full bg-sage hover:bg-sage/90 text-white py-3.5 rounded-xl font-bold transition-all shadow-md disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
         >
-          {m.isPending ? 'Đang lưu...' : 'Lưu giao dịch'}
+          {m.isPending ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Lưu giao dịch'}
         </button>
       </form>
-    </div>
+    </div>,
+    document.body
   )
 }

@@ -60,6 +60,32 @@ public class TransactionService {
     }
 
     @Transactional
+    public Transaction update(Long id, Transaction input, Long userId) {
+        Transaction existing = transactionRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Giao dịch không tồn tại."));
+        if (!userId.equals(existing.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền sửa giao dịch này.");
+        }
+        validate(input, userId);
+
+        if ("income".equals(existing.getType())) {
+            revertIncome(existing);
+        }
+
+        existing.setCategoryId(input.getCategoryId());
+        existing.setAmount(input.getAmount());
+        existing.setType(input.getType());
+        existing.setDate(input.getDate());
+        existing.setNote(input.getNote());
+        Transaction saved = transactionRepository.save(existing);
+
+        if ("income".equals(saved.getType())) {
+            applyIncome(saved);
+        }
+        return saved;
+    }
+
+    @Transactional
     public void delete(Long id, Long userId) {
         Transaction transaction = transactionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Giao dịch không tồn tại."));
