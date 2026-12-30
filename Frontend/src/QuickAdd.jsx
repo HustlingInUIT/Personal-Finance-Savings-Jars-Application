@@ -229,6 +229,7 @@ export default function QuickAdd({ onClose, initialTransaction = null }) {
             <input
               id="quick-add-date"
               type="date"
+              max={localDateKey()}
               value={f.date}
               onChange={(e) => setF({ ...f, date: e.target.value })}
               className="w-full border border-gray-200 dark:border-gray-700 focus:border-sage rounded-xl p-2.5 text-sm outline-none bg-white dark:bg-gray-800 text-ink transition-colors"

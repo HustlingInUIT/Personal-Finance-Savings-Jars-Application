@@ -2,12 +2,10 @@ package com.finance.backend.service;
 
 import com.finance.backend.entity.Category;
 import com.finance.backend.entity.JarAllocation;
-import com.finance.backend.entity.MonthlyIncome;
 import com.finance.backend.entity.SavingsJar;
 import com.finance.backend.entity.Transaction;
 import com.finance.backend.repository.CategoryRepository;
 import com.finance.backend.repository.JarAllocationRepository;
-import com.finance.backend.repository.MonthlyIncomeRepository;
 import com.finance.backend.repository.SavingsJarRepository;
 import com.finance.backend.repository.TransactionRepository;
 import org.springframework.http.HttpStatus;
@@ -15,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
@@ -24,10 +23,10 @@ import java.util.Set;
 
 /**
  * Nghiệp vụ giao dịch:
- * - Giao dịch THU NHẬP được cộng vào thu nhập khả dụng của tháng chứa ngày giao dịch,
- *   sau đó tự động trích allocation_percentage% vào từng hũ (không vượt mục tiêu của hũ).
- *   Phần không trích được giữ lại trong thu nhập khả dụng.
- * - Xóa giao dịch thu nhập sẽ hoàn tác: rút lại số đã trích khỏi các hũ và trừ thu nhập tháng.
+ * - Giao dịch THU NHẬP tự động trích allocationPercentage% vào từng hũ (không vượt mục tiêu hũ),
+ *   phần còn lại tự động nằm trong Số dư khả dụng (tính qua WalletBalanceService).
+ * - Giao dịch CHI TIÊU tự động trừ trực tiếp vào Số dư khả dụng và Tổng tiền.
+ * - Sửa / Xóa giao dịch tự động hoàn tác các khoản trích hũ (nếu là thu nhập) và cập nhật lại số dư chuẩn xác.
  */
 @Service
 public class TransactionService {
@@ -36,17 +35,17 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final CategoryRepository categoryRepository;
     private final SavingsJarRepository jarRepository;
-    private final MonthlyIncomeRepository incomeRepository;
     private final JarAllocationRepository allocationRepository;
+    private final Clock clock;
 
     public TransactionService(TransactionRepository transactionRepository, CategoryRepository categoryRepository,
-                              SavingsJarRepository jarRepository, MonthlyIncomeRepository incomeRepository,
-                              JarAllocationRepository allocationRepository) {
+                              SavingsJarRepository jarRepository, JarAllocationRepository allocationRepository,
+                              Clock clock) {
         this.transactionRepository = transactionRepository;
         this.categoryRepository = categoryRepository;
         this.jarRepository = jarRepository;
-        this.incomeRepository = incomeRepository;
         this.allocationRepository = allocationRepository;
+        this.clock = clock;
     }
 
     @Transactional
@@ -55,7 +54,9 @@ public class TransactionService {
         input.setId(null);
         input.setUserId(userId);
         Transaction saved = transactionRepository.save(input);
-        if ("income".equals(saved.getType())) applyIncome(saved);
+        if ("income".equals(saved.getType())) {
+            allocateToJars(saved);
+        }
         return saved;
     }
 
@@ -69,7 +70,7 @@ public class TransactionService {
         validate(input, userId);
 
         if ("income".equals(existing.getType())) {
-            revertIncome(existing);
+            revertJarAllocations(existing);
         }
 
         existing.setCategoryId(input.getCategoryId());
@@ -80,7 +81,7 @@ public class TransactionService {
         Transaction saved = transactionRepository.save(existing);
 
         if ("income".equals(saved.getType())) {
-            applyIncome(saved);
+            allocateToJars(saved);
         }
         return saved;
     }
@@ -92,11 +93,13 @@ public class TransactionService {
         if (!userId.equals(transaction.getUserId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xóa giao dịch này.");
         }
-        if ("income".equals(transaction.getType())) revertIncome(transaction);
+        if ("income".equals(transaction.getType())) {
+            revertJarAllocations(transaction);
+        }
         transactionRepository.delete(transaction);
     }
 
-    private void applyIncome(Transaction transaction) {
+    private void allocateToJars(Transaction transaction) {
         Long userId = transaction.getUserId();
         double amount = transaction.getAmount();
         double allocatedTotal = 0;
@@ -108,11 +111,12 @@ public class TransactionService {
             Integer percentage = jar.getAllocationPercentage();
             if (percentage == null || percentage <= 0) continue;
 
-            // Làm tròn xuống đến đồng; không trích vượt tổng số tiền của giao dịch
             double share = Math.min(Math.floor(amount * percentage / 100.0), amount - allocatedTotal);
             double current = valueOf(jar.getCurrentAmount());
             Double target = jar.getTargetAmount();
-            if (target != null && target > 0) share = Math.min(share, Math.max(0, target - current));
+            if (target != null && target > 0) {
+                share = Math.min(share, Math.max(0, target - current));
+            }
             if (share <= 0) continue;
 
             jar.setCurrentAmount(current + share);
@@ -120,33 +124,20 @@ public class TransactionService {
             allocationRepository.save(new JarAllocation(null, userId, transaction.getId(), jar.getId(), share));
             allocatedTotal += share;
         }
-
-        MonthlyIncome income = findOrCreateIncome(userId, monthOf(transaction));
-        income.setAmount(valueOf(income.getAmount()) + amount - allocatedTotal);
-        incomeRepository.save(income);
     }
 
-    private void revertIncome(Transaction transaction) {
-        double returnedFromJars = 0;
+    private void revertJarAllocations(Transaction transaction) {
         List<JarAllocation> allocations = allocationRepository.findByTransactionId(transaction.getId());
         for (JarAllocation allocation : allocations) {
             Optional<SavingsJar> jarOptional = jarRepository.findById(allocation.getJarId());
             if (jarOptional.isEmpty()) continue;
             SavingsJar jar = jarOptional.get();
             double current = valueOf(jar.getCurrentAmount());
-            // Nếu người dùng đã rút bớt khỏi hũ, chỉ lấy lại được tối đa số dư hiện có
             double back = Math.min(valueOf(allocation.getAmount()), current);
             jar.setCurrentAmount(current - back);
             jarRepository.save(jar);
-            returnedFromJars += back;
         }
         allocationRepository.deleteAll(allocations);
-
-        // Đảo ngược: lúc tạo income += amount - allocated; giờ hũ trả lại returned, income mất amount
-        MonthlyIncome income = findOrCreateIncome(transaction.getUserId(), monthOf(transaction));
-        double nextAmount = Math.max(0.0, valueOf(income.getAmount()) - transaction.getAmount() + returnedFromJars);
-        income.setAmount(nextAmount);
-        incomeRepository.save(income);
     }
 
     private void validate(Transaction input, Long userId) {
@@ -158,10 +149,14 @@ public class TransactionService {
             throw badRequest("Số tiền phải lớn hơn 0.");
         }
         if (input.getDate() == null) throw badRequest("Vui lòng chọn ngày giao dịch.");
+        LocalDate parsedDate;
         try {
-            LocalDate.parse(input.getDate());
+            parsedDate = LocalDate.parse(input.getDate());
         } catch (DateTimeParseException ex) {
             throw badRequest("Ngày giao dịch không hợp lệ (YYYY-MM-DD).");
+        }
+        if (parsedDate.isAfter(LocalDate.now(clock))) {
+            throw badRequest("Ngày giao dịch không được vượt quá ngày hôm nay (" + LocalDate.now(clock) + ").");
         }
         if (input.getCategoryId() == null) throw badRequest("Vui lòng chọn danh mục.");
 
@@ -171,20 +166,6 @@ public class TransactionService {
         if (category.getType() != null && !category.getType().equals(input.getType())) {
             throw badRequest("Danh mục không khớp với loại giao dịch.");
         }
-    }
-
-    private MonthlyIncome findOrCreateIncome(Long userId, String month) {
-        return incomeRepository.findByUserIdAndMonth(userId, month).orElseGet(() -> {
-            MonthlyIncome created = new MonthlyIncome();
-            created.setUserId(userId);
-            created.setMonth(month);
-            created.setAmount(0.0);
-            return created;
-        });
-    }
-
-    private static String monthOf(Transaction transaction) {
-        return transaction.getDate().substring(0, 7);
     }
 
     private static double valueOf(Double value) {

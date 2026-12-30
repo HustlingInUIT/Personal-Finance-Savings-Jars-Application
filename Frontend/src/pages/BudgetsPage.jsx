@@ -6,6 +6,7 @@ import {
   deleteCategory,
   getCategories,
   getDashboard,
+  resetMonthlyIncomeOffset,
   setMonthlyIncome
 } from '../api'
 import { useFeedback } from '../Feedback'
@@ -40,7 +41,17 @@ export default function BudgetsPage() {
     onSuccess: () => {
       qc.invalidateQueries()
       setMonthlyIncomeInput('')
-      toast.success('Đã điều chỉnh thu nhập khả dụng tháng này!')
+      toast.success('Đã điều chỉnh số dư khả dụng!')
+    },
+    onError: (err) => toast.error(err.message)
+  })
+
+  const resetIncomeM = useMutation({
+    mutationFn: resetMonthlyIncomeOffset,
+    onSuccess: () => {
+      qc.invalidateQueries()
+      setMonthlyIncomeInput('')
+      toast.success('Đã đồng bộ lại số dư khả dụng theo giao dịch thực tế!')
     },
     onError: (err) => toast.error(err.message)
   })
@@ -228,34 +239,47 @@ export default function BudgetsPage() {
         )}
       </div>
 
-      {/* Điều chỉnh thu nhập khả dụng thủ công */}
+      {/* Điều chỉnh số dư khả dụng thủ công */}
       <Card>
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-          <h3 className="font-bold text-ink">💰 Điều chỉnh thu nhập khả dụng</h3>
+          <h3 className="font-bold text-ink">💰 Điều chỉnh số dư khả dụng</h3>
           {data && (
             <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-              Số dư hiện tại: <b className="text-sage">{vnd(data.summary?.monthlyIncome ?? 0)}</b>
+              Số dư hiện tại:{' '}
+              <b className={(data.summary?.monthlyIncome ?? 0) < 0 ? 'text-alert' : 'text-sage'}>
+                {(data.summary?.monthlyIncome ?? 0) < 0
+                  ? `-${vnd(Math.abs(data.summary?.monthlyIncome ?? 0))}`
+                  : vnd(data.summary?.monthlyIncome ?? 0)}
+              </b>
             </span>
           )}
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-          Các giao dịch thu nhập tự động cộng vào đây (sau khi trích % vào hũ). Dùng mục này khi bạn muốn đặt lại số dư khả dụng của tháng hiện tại theo cách thủ công.
+          Mặc định số dư khả dụng được tính tự động bằng <b>Tổng Thu − Tổng Chi − Tiền trong các Hũ</b>. Dùng ô dưới nếu bạn muốn cộng/trừ bù số dư thực tế trong ví, hoặc bấm <b>Tính theo giao dịch</b> để bỏ phần bù thủ công.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
-            placeholder="Nhập số dư thu nhập khả dụng mới (VNĐ)..."
+            placeholder="Nhập số dư khả dụng thực tế (VNĐ)..."
             inputMode="numeric"
             value={monthlyIncomeInput !== '' ? Number(monthlyIncomeInput).toLocaleString('vi-VN') : ''}
             onChange={(e) => setMonthlyIncomeInput(e.target.value.replace(/\D/g, ''))}
-            className="flex-1 border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 text-ink outline-none focus:border-sage"
+            className="min-w-[200px] flex-1 border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 text-ink outline-none focus:border-sage"
           />
           <button
             type="button"
             disabled={monthlyIncomeInput === '' || incomeM.isPending}
             onClick={() => incomeM.mutate(Number(monthlyIncomeInput))}
-            className="bg-sage text-white px-5 rounded-xl font-bold text-sm disabled:opacity-40 hover:bg-sage/90 transition-all cursor-pointer"
+            className="bg-sage text-white px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm disabled:opacity-40 hover:bg-sage/90 transition-all cursor-pointer"
           >
             Điều chỉnh
+          </button>
+          <button
+            type="button"
+            disabled={resetIncomeM.isPending}
+            onClick={() => resetIncomeM.mutate()}
+            className="bg-mist dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-ink px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer"
+          >
+            ↺ Tính theo giao dịch
           </button>
         </div>
       </Card>

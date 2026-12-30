@@ -339,3 +339,11 @@ export const setMonthlyIncome = (amount) => apiFetch('/finance/monthly-income', 
     month: currentMonthStr()
   })
 })
+
+export const resetMonthlyIncomeOffset = () => apiFetch('/finance/monthly-income', {
+  method: 'PUT',
+  body: JSON.stringify({
+    reset: true,
+    month: currentMonthStr()
+  })
+})

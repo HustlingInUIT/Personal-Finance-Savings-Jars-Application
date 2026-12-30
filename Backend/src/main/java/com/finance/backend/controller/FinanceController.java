@@ -1,12 +1,14 @@
 package com.finance.backend.controller;
 
 import com.finance.backend.entity.Budget;
+import com.finance.backend.entity.Category;
 import com.finance.backend.entity.MonthlyIncome;
 import com.finance.backend.entity.SavingsJar;
 import com.finance.backend.repository.BudgetRepository;
+import com.finance.backend.repository.CategoryRepository;
 import com.finance.backend.repository.JarAllocationRepository;
-import com.finance.backend.repository.MonthlyIncomeRepository;
 import com.finance.backend.repository.SavingsJarRepository;
+import com.finance.backend.service.WalletBalanceService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,18 +28,20 @@ public class FinanceController {
     private static final Set<String> VALID_PERIODS = Set.of("daily", "monthly");
 
     private final BudgetRepository budgetRepository;
+    private final CategoryRepository categoryRepository;
     private final SavingsJarRepository jarRepository;
-    private final MonthlyIncomeRepository incomeRepository;
     private final JarAllocationRepository allocationRepository;
+    private final WalletBalanceService walletBalanceService;
     private final Clock clock;
 
-    public FinanceController(BudgetRepository budgetRepository, SavingsJarRepository jarRepository,
-                             MonthlyIncomeRepository incomeRepository, JarAllocationRepository allocationRepository,
-                             Clock clock) {
+    public FinanceController(BudgetRepository budgetRepository, CategoryRepository categoryRepository,
+                             SavingsJarRepository jarRepository, JarAllocationRepository allocationRepository,
+                             WalletBalanceService walletBalanceService, Clock clock) {
         this.budgetRepository = budgetRepository;
+        this.categoryRepository = categoryRepository;
         this.jarRepository = jarRepository;
-        this.incomeRepository = incomeRepository;
         this.allocationRepository = allocationRepository;
+        this.walletBalanceService = walletBalanceService;
         this.clock = clock;
     }
 
@@ -49,9 +53,8 @@ public class FinanceController {
     @PostMapping("/budgets")
     public Budget saveBudget(@RequestBody Budget budget, HttpServletRequest request) {
         Long userId = authenticatedUserId(request);
-        validateBudgetInput(budget);
+        validateBudgetInput(budget, userId);
 
-        // Nếu đã có hạn mức cùng danh mục + kỳ thì cập nhật thay vì tạo bản ghi trùng
         Budget target = budgetRepository
                 .findByUserIdAndCategoryIdAndPeriodType(userId, budget.getCategoryId(), budget.getPeriodType())
                 .orElseGet(Budget::new);
@@ -70,7 +73,7 @@ public class FinanceController {
         if (!userId.equals(existing.getUserId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền sửa hạn mức này.");
         }
-        validateBudgetInput(payload);
+        validateBudgetInput(payload, userId);
 
         budgetRepository
                 .findByUserIdAndCategoryIdAndPeriodType(userId, payload.getCategoryId(), payload.getPeriodType())
@@ -111,7 +114,9 @@ public class FinanceController {
         jar.setUserId(userId);
         jar.setName(jar.getName().trim());
         jar.setAllocationPercentage(percentage);
-        jar.setCurrentAmount(jar.getCurrentAmount() == null ? 0.0 : jar.getCurrentAmount());
+        // Hũ mới tạo luôn bắt đầu từ 0 đ; tiền chỉ vào hũ qua nạp thủ công hoặc tự trích thu nhập
+        jar.setCurrentAmount(0.0);
+        jar.setDeadline(jar.getDeadline() == null || jar.getDeadline().isBlank() ? null : jar.getDeadline().trim());
         return jarRepository.save(jar);
     }
 
@@ -142,15 +147,7 @@ public class FinanceController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xóa hũ này.");
         }
 
-        double balance = existing.getCurrentAmount() == null ? 0.0 : existing.getCurrentAmount();
-        if (balance > 0) {
-            String month = YearMonth.now(clock).toString();
-            MonthlyIncome income = findOrCreateIncome(userId, month);
-            double currentIncome = income.getAmount() == null ? 0.0 : income.getAmount();
-            income.setAmount(currentIncome + balance);
-            incomeRepository.save(income);
-        }
-
+        // Xóa hũ sẽ giảm tổng tiền nằm trong các hũ -> WalletBalanceService tự động hoàn số dư đó về Khả dụng
         allocationRepository.deleteByJarId(id);
         jarRepository.delete(existing);
     }
@@ -172,15 +169,13 @@ public class FinanceController {
 
         double amount = requestedAmount;
         double jarBalance = jar.getCurrentAmount() == null ? 0.0 : jar.getCurrentAmount();
-        String month = YearMonth.now(clock).toString();
-        MonthlyIncome income = findOrCreateIncome(userId, month);
-        double availableIncome = income.getAmount() == null ? 0.0 : income.getAmount();
+        double availableBalance = walletBalanceService.getAvailableBalance(userId);
 
         if (amount > 0) {
-            if (amount > availableIncome) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số tiền nạp vượt quá thu nhập khả dụng của tháng.");
+            if (amount > availableBalance) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Số tiền nạp vượt quá số dư khả dụng hiện tại.");
             }
-            income.setAmount(availableIncome - amount);
             jar.setCurrentAmount(jarBalance + amount);
         } else {
             double withdrawal = Math.abs(amount);
@@ -188,10 +183,8 @@ public class FinanceController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số dư hũ không đủ.");
             }
             jar.setCurrentAmount(jarBalance - withdrawal);
-            income.setAmount(availableIncome + withdrawal);
         }
 
-        incomeRepository.save(income);
         return jarRepository.save(jar);
     }
 
@@ -199,30 +192,31 @@ public class FinanceController {
     public MonthlyIncome setMonthlyIncome(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Long userId = authenticatedUserId(request);
         String month = body.containsKey("month") ? String.valueOf(body.get("month")) : YearMonth.now(clock).toString();
-        double amount;
+
+        if (Boolean.TRUE.equals(body.get("reset"))) {
+            return walletBalanceService.resetManualOffset(userId, month);
+        }
+
+        double desiredAmount;
         try {
-            amount = Double.parseDouble(String.valueOf(body.getOrDefault("amount", 0)));
+            desiredAmount = Double.parseDouble(String.valueOf(body.getOrDefault("amount", 0)));
         } catch (NumberFormatException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số tiền không hợp lệ.");
         }
-        if (!Double.isFinite(amount) || amount < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thu nhập khả dụng không được âm.");
+        if (!Double.isFinite(desiredAmount) || desiredAmount < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số dư khả dụng điều chỉnh không được âm.");
         }
-        MonthlyIncome income = incomeRepository.findByUserIdAndMonth(userId, month).orElseGet(MonthlyIncome::new);
-        income.setUserId(userId);
-        income.setMonth(month);
-        income.setAmount(amount);
-        return incomeRepository.save(income);
+        return walletBalanceService.adjustAvailableBalance(userId, desiredAmount, month);
     }
 
     @GetMapping("/monthly-income")
     public MonthlyIncome getMonthlyIncome(@RequestParam(required = false) String month, HttpServletRequest request) {
         Long userId = authenticatedUserId(request);
         String selectedMonth = month == null || month.isBlank() ? YearMonth.now(clock).toString() : month;
-        return incomeRepository.findByUserIdAndMonth(userId, selectedMonth).orElseGet(MonthlyIncome::new);
+        return walletBalanceService.buildBalanceResponse(userId, selectedMonth);
     }
 
-    private void validateBudgetInput(Budget budget) {
+    private void validateBudgetInput(Budget budget, Long userId) {
         if (budget == null || budget.getCategoryId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn danh mục.");
         }
@@ -231,6 +225,16 @@ public class FinanceController {
         }
         if (budget.getPeriodType() == null || !VALID_PERIODS.contains(budget.getPeriodType())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kỳ hạn mức không hợp lệ.");
+        }
+
+        Category category = categoryRepository.findById(budget.getCategoryId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh mục không tồn tại."));
+        if (!userId.equals(category.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh mục không tồn tại.");
+        }
+        if (!"expense".equals(category.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Chỉ có thể đặt hạn mức ngân sách cho danh mục Chi tiêu.");
         }
     }
 
@@ -255,16 +259,6 @@ public class FinanceController {
                             + Math.max(0, 100 - usedPercentage) + "%).");
         }
         return percentage;
-    }
-
-    private MonthlyIncome findOrCreateIncome(Long userId, String month) {
-        return incomeRepository.findByUserIdAndMonth(userId, month).orElseGet(() -> {
-            MonthlyIncome created = new MonthlyIncome();
-            created.setUserId(userId);
-            created.setMonth(month);
-            created.setAmount(0.0);
-            return created;
-        });
     }
 
     private Long authenticatedUserId(HttpServletRequest request) {

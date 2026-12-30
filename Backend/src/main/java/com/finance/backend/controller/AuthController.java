@@ -48,8 +48,8 @@ public class AuthController {
         String password = request.password();
         String fullName = normalize(request.fullName());
 
-        if (username.isEmpty() || username.length() > 50)
-            return badRequest("Tên đăng nhập không hợp lệ.");
+        if (!username.matches("^[a-zA-Z0-9._-]{3,50}$"))
+            return badRequest("Tên đăng nhập gồm 3–50 ký tự chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới.");
         if (password == null || password.length() < 6)
             return badRequest("Mật khẩu cần ít nhất 6 ký tự.");
         if (fullName.isEmpty()) return badRequest("Vui lòng nhập họ tên.");

@@ -39,11 +39,21 @@ public class CategoryController {
         if (!VALID_TYPES.contains(type)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại danh mục không hợp lệ.");
         }
+        String trimmedName = category.getName().trim();
+        Long userId = authenticatedUserId(request);
+        boolean duplicate = repository.findByUserId(userId).stream()
+                .anyMatch(existing -> type.equals(existing.getType())
+                        && existing.getName() != null
+                        && existing.getName().trim().equalsIgnoreCase(trimmedName));
+        if (duplicate) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Danh mục này đã tồn tại.");
+        }
+
         category.setId(null);
-        category.setName(category.getName().trim());
-        category.setIcon(category.getIcon() == null || category.getIcon().isBlank() ? "📌" : category.getIcon().trim());
+        category.setName(trimmedName);
+        category.setIcon(category.getIcon() == null || category.getIcon().isBlank() ? "\uD83D\uDCCC" : category.getIcon().trim());
         category.setType(type);
-        category.setUserId(authenticatedUserId(request));
+        category.setUserId(userId);
         return repository.save(category);
     }
 

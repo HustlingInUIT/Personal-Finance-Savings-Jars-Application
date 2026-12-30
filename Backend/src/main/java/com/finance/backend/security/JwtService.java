@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +21,8 @@ import org.springframework.stereotype.Component;
 public final class JwtService {
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
     private static final int MIN_SECRET_LENGTH = 32;
+    private static final Pattern PAYLOAD_PATTERN =
+            Pattern.compile("^\\{\"sub\":\"(\\d+)\",\"username\":\".*\",\"exp\":(\\d+)\\}$", Pattern.DOTALL);
 
     private final byte[] secret;
 
@@ -83,10 +87,12 @@ public final class JwtService {
         if (!constantTimeEquals(parts[2], sign(parts[0] + "." + parts[1]))) return null;
         try {
             String payloadJson = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-            long exp = Long.parseLong(payloadJson.replaceAll(".*\\\"exp\\\":(\\d+).*", "$1"));
+            Matcher matcher = PAYLOAD_PATTERN.matcher(payloadJson);
+            if (!matcher.matches()) return null;
+            long userId = Long.parseLong(matcher.group(1));
+            long exp = Long.parseLong(matcher.group(2));
             if (Instant.now().getEpochSecond() >= exp) return null;
-            String sub = payloadJson.replaceAll(".*\\\"sub\\\":\\\"([^\\\"]+)\\\".*", "$1");
-            return Long.parseLong(sub);
+            return userId;
         } catch (Exception ex) {
             return null;
         }

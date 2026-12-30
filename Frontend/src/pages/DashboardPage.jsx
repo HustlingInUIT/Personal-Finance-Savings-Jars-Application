@@ -27,6 +27,11 @@ export default function DashboardPage() {
   })
   const spotlightJars = sortedJars.slice(0, 3)
 
+  const availableBalance = Number(summary.monthlyIncome ?? summary.totalIncome ?? 0)
+  const totalMoney = Number(
+    summary.totalMoney ?? availableBalance + Number(summary.savingsJarTotal || 0)
+  )
+
   return (
     <div className="space-y-6">
       {/* 1. Ba thẻ chỉ số tổng quan */}
@@ -36,26 +41,31 @@ export default function DashboardPage() {
             <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Tổng tiền</span>
             <span className="text-base" aria-hidden="true">💎</span>
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-ink dark:text-gray-100 mt-1.5">
-            {vnd(
-              summary.totalMoney ??
-                Number(summary.monthlyIncome || summary.totalIncome || 0) +
-                  Number(summary.savingsJarTotal || 0)
-            )}
+          <div
+            className={`text-lg sm:text-xl font-extrabold mt-1.5 ${
+              totalMoney < 0 ? 'text-alert' : 'text-ink dark:text-gray-100'
+            }`}
+          >
+            {totalMoney < 0 ? `-${vnd(Math.abs(totalMoney))}` : vnd(totalMoney)}
           </div>
-          <div className="text-[11px] text-gray-400 mt-1">Khả dụng + tất cả hũ tiết kiệm</div>
+          <div className="text-[11px] text-gray-400 mt-1">Số dư khả dụng + tất cả hũ tiết kiệm</div>
         </Card>
 
         <Card className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Thu nhập khả dụng</span>
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Số dư khả dụng</span>
             <span className="text-base" aria-hidden="true">💰</span>
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-sage mt-1.5">
-            +{vnd(summary.monthlyIncome ?? summary.totalIncome ?? 0)}
+          <div
+            className={`text-lg sm:text-xl font-extrabold mt-1.5 ${
+              availableBalance < 0 ? 'text-alert' : 'text-sage'
+            }`}
+          >
+            {availableBalance >= 0 ? '+' : '-'}
+            {vnd(Math.abs(availableBalance))}
           </div>
           <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
-            <span>Số dư chưa phân bổ</span>
+            <span>Thu − Chi − Đã bỏ hũ</span>
             <Link to="/budgets" className="font-semibold text-sage hover:underline">
               Điều chỉnh →
             </Link>
