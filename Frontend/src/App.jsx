@@ -240,32 +240,35 @@ export default function App() {
 
       <div className="relative z-10 min-h-screen">
         {/* ===== Sidebar trái (màn hình lớn) ===== */}
-        <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-64 p-4">
-          <div className="flex h-full flex-col rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm transition-colors">
-            <Link to="/" className="flex items-center gap-2.5 px-2 py-1.5 group">
+        <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-72 xl:w-80 p-4">
+          <div className="flex h-full flex-col rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-sm transition-colors">
+            <Link to="/" className="flex items-center gap-3 px-2 py-1.5 group">
               <span className="text-3xl transition-transform group-hover:scale-105">💚</span>
               <span>
                 <span className="block text-xl font-extrabold leading-tight text-ink tracking-tight">FinTrack</span>
-                <span className="block text-[11px] font-medium text-gray-400">Quản lý tài chính</span>
+                <span className="block text-xs font-medium text-gray-400">Quản lý tài chính cá nhân</span>
               </span>
             </Link>
 
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-sage py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-sage/90 hover:shadow-lg active:scale-95 cursor-pointer"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-sage py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-sage/90 hover:shadow-lg active:scale-95 cursor-pointer"
             >
               <span className="text-lg leading-none">+</span> Thêm giao dịch
             </button>
 
-            <nav aria-label="Điều hướng chính" className="mt-5 flex flex-col gap-1 text-sm font-semibold">
+            <div className="mt-6 mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+              Menu chính
+            </div>
+            <nav aria-label="Điều hướng chính" className="flex flex-col gap-1.5 text-sm font-semibold">
               {navItems.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3.5 py-3 transition-all ${
+                    `flex items-center gap-3 rounded-xl px-4 py-3 transition-all ${
                       isActive
                         ? 'bg-ink text-white shadow-sm'
                         : 'text-gray-500 dark:text-gray-400 hover:bg-mist dark:hover:bg-gray-800 hover:text-ink dark:hover:text-white'
@@ -278,12 +281,12 @@ export default function App() {
               ))}
             </nav>
 
-            <div className="mt-auto space-y-2 pt-4">
+            <div className="mt-auto space-y-2.5 pt-4 border-t border-gray-100 dark:border-gray-800">
               <button
                 type="button"
                 onClick={() => setIsDark(!isDark)}
                 aria-label={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-                className="flex w-full items-center justify-between rounded-xl bg-mist dark:bg-gray-800 px-3.5 py-2.5 text-xs font-semibold text-ink hover:opacity-80 transition-all cursor-pointer"
+                className="flex w-full items-center justify-between rounded-xl bg-mist dark:bg-gray-800 px-4 py-2.5 text-xs font-semibold text-ink hover:opacity-80 transition-all cursor-pointer"
               >
                 <span className="flex items-center gap-2">
                   <span aria-hidden="true">{isDark ? '☀️' : '🌙'}</span>
@@ -295,7 +298,7 @@ export default function App() {
           </div>
         </aside>
 
-        <div className="lg:pl-64">
+        <div className="lg:pl-72 xl:pl-80">
           {/* ===== Header gọn (chỉ mobile / tablet) ===== */}
           <header className="lg:hidden relative z-30 mx-4 mt-4 sm:mx-6 sm:mt-6 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3 shadow-sm transition-colors">
             <Link to="/" className="flex items-center gap-2 shrink-0">

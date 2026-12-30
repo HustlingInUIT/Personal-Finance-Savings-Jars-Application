@@ -497,7 +497,7 @@ export function PersonalizePanel({ state }) {
       <aside
         id="personalize-panel"
         aria-label="Tùy chỉnh giao diện"
-        className="fixed top-20 right-4 sm:right-6 lg:top-auto lg:right-auto lg:bottom-6 lg:left-72 z-50 max-h-[calc(100vh-6.5rem)] lg:max-h-[calc(100vh-3rem)] w-[min(340px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5 text-ink dark:text-gray-100 shadow-2xl animate-modalPop"
+        className="fixed top-20 right-4 sm:right-6 lg:top-auto lg:right-auto lg:bottom-6 lg:left-[18.75rem] xl:left-[20.75rem] z-50 max-h-[calc(100vh-6.5rem)] lg:max-h-[calc(100vh-3rem)] w-[min(340px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5 text-ink dark:text-gray-100 shadow-2xl animate-modalPop"
       >
         <div className="mb-4 flex items-center justify-between">
           <div>
