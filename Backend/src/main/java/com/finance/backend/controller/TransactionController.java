@@ -2,6 +2,7 @@ package com.finance.backend.controller;
 
 import com.finance.backend.entity.Transaction;
 import com.finance.backend.repository.TransactionRepository;
+import com.finance.backend.service.TransactionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -13,9 +14,11 @@ import java.util.List;
 @RequestMapping("/api/transactions")
 public class TransactionController {
     private final TransactionRepository repository;
+    private final TransactionService transactionService;
 
-    public TransactionController(TransactionRepository repository) {
+    public TransactionController(TransactionRepository repository, TransactionService transactionService) {
         this.repository = repository;
+        this.transactionService = transactionService;
     }
 
     @GetMapping
@@ -25,22 +28,12 @@ public class TransactionController {
 
     @PostMapping
     public Transaction createTransaction(@RequestBody Transaction transaction, HttpServletRequest request) {
-        if (transaction.getCategoryId() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn danh mục.");
-        }
-        transaction.setId(null);
-        transaction.setUserId(authenticatedUserId(request));
-        return repository.save(transaction);
+        return transactionService.create(transaction, authenticatedUserId(request));
     }
 
     @DeleteMapping("/{id}")
     public void deleteTransaction(@PathVariable Long id, HttpServletRequest request) {
-        Transaction transaction = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Giao dịch không tồn tại."));
-        if (!authenticatedUserId(request).equals(transaction.getUserId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xóa giao dịch này.");
-        }
-        repository.delete(transaction);
+        transactionService.delete(id, authenticatedUserId(request));
     }
 
     private Long authenticatedUserId(HttpServletRequest request) {

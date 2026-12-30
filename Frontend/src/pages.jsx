@@ -95,7 +95,7 @@ function BudgetList({ items, filterPeriod = 'all' }) {
 
 function JarCard({ j }) {
   const qc = useQueryClient()
-  const pct = Math.round((j.current_amount / j.target_amount) * 100)
+  const pct = j.target_amount > 0 ? Math.round((j.current_amount / j.target_amount) * 100) : 0
   const m = useMutation({ mutationFn: moveJar, onSuccess: () => qc.invalidateQueries() })
 
   const ask = (sign) => {
@@ -401,7 +401,7 @@ export function Dashboard() {
           </div>
         </Card>
         <Card className="p-4 text-center">
-          <div className="text-xs font-semibold text-gray-400 uppercase">Thu nhập tháng</div>
+          <div className="text-xs font-semibold text-gray-400 uppercase">Thu nhập khả dụng</div>
           <div className="text-sm sm:text-lg font-bold text-sage mt-1">
             +{vnd(summary.monthlyIncome ?? summary.totalIncome ?? 0)}
           </div>
@@ -548,7 +548,10 @@ export function Transactions() {
               <button
                 aria-label="Xóa giao dịch"
                 onClick={() => {
-                  if (confirm('Bạn có chắc muốn xóa giao dịch này?')) del.mutate(t.id)
+                  const msg = isIncome
+                    ? 'Xóa khoản thu nhập này sẽ hoàn tác số tiền đã cộng vào thu nhập khả dụng và rút lại phần đã tự trích vào các hũ. Bạn có chắc muốn xóa?'
+                    : 'Bạn có chắc muốn xóa giao dịch này?'
+                  if (confirm(msg)) del.mutate(t.id)
                 }}
                 className="text-gray-300 hover:text-alert p-1 transition-all"
               >
@@ -589,7 +592,7 @@ export function Budgets() {
     onSuccess: () => {
       qc.invalidateQueries()
       setMonthlyIncomeInput('')
-      alert('Đã cập nhật thu nhập tháng thành công!')
+      alert('Đã điều chỉnh thu nhập khả dụng tháng này!')
     }
   })
 
@@ -737,23 +740,34 @@ export function Budgets() {
         {data ? <BudgetList items={data.budgets} filterPeriod={tab} /> : <p className="text-gray-400">Đang tải...</p>}
       </div>
       <Card className="mb-6">
-        <h3 className="font-bold text-ink mb-2">💰 Cài đặt thu nhập dự kiến tháng này</h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+          <h3 className="font-bold text-ink">💰 Điều chỉnh thu nhập khả dụng</h3>
+          {data && (
+            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+              Số dư hiện tại: <b className="text-sage">{vnd(data.summary?.monthlyIncome ?? 0)}</b>
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+          Các giao dịch thu nhập tự động cộng vào đây (sau khi trích % vào hũ). Dùng mục này khi bạn muốn đặt lại số dư khả dụng của tháng hiện tại theo cách thủ công.
+        </p>
         <div className="flex gap-2">
           <input
-            placeholder="Nhập tổng thu nhập (VNĐ)..."
+            placeholder="Nhập số dư thu nhập khả dụng mới (VNĐ)..."
             inputMode="numeric"
-            value={monthlyIncomeInput ? Number(monthlyIncomeInput).toLocaleString('vi-VN') : ''}
+            value={monthlyIncomeInput !== '' ? Number(monthlyIncomeInput).toLocaleString('vi-VN') : ''}
             onChange={(e) => setMonthlyIncomeInput(e.target.value.replace(/\D/g, ''))}
             className="flex-1 border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white outline-none"
           />
           <button
-            disabled={!monthlyIncomeInput}
+            disabled={monthlyIncomeInput === ''}
             onClick={() => incomeM.mutate(Number(monthlyIncomeInput))}
             className="bg-sage text-white px-5 rounded-xl font-bold text-sm disabled:opacity-40 hover:bg-sage/90 transition-all"
           >
-            Cập nhật
+            Điều chỉnh
           </button>
         </div>
+        {incomeM.error && <p className="text-alert text-xs font-medium mt-2">{incomeM.error.message}</p>}
       </Card>
       
     </div>
@@ -775,11 +789,19 @@ export function Jars() {
     }
   })
 
+  const totalAllocatedPct = jars.reduce((sum, jar) => sum + (Number(jar.allocation_percentage) || 0), 0)
+  const remainingPct = Math.max(0, 100 - totalAllocatedPct)
+
   return (
     <div className="space-y-6">
       {/* Form Tạo Hũ mới */}
       <Card>
-        <h3 className="font-bold text-ink mb-3">Tạo Hũ tiết kiệm mới</h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+          <h3 className="font-bold text-ink">Tạo Hũ tiết kiệm mới</h3>
+          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+            Đang tự trích: <b className="text-sage">{totalAllocatedPct}%</b> · Còn lại: <b>{remainingPct}%</b>
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
           <input
             placeholder="Tên hũ (Ví dụ: Mua Laptop, Đi du lịch...)"
@@ -801,7 +823,7 @@ export function Jars() {
             <input
               type="number"
               min="0"
-              max="100"
+              max={remainingPct}
               value={f.allocation_percentage}
               onChange={(e) => setF({ ...f, allocation_percentage: Number(e.target.value) })}
               className="w-full border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white outline-none"
@@ -826,6 +848,7 @@ export function Jars() {
             </button>
           </div>
         </div>
+        {m.error && <p className="text-alert text-xs font-medium mt-3">{m.error.message}</p>}
       </Card>
 
       {/* Danh sách các Hũ */}

@@ -8,6 +8,7 @@ import com.finance.backend.repository.MonthlyIncomeRepository;
 import com.finance.backend.repository.SavingsJarRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -51,12 +52,35 @@ public class FinanceController {
 
     @PostMapping("/jars")
     public SavingsJar createJar(@RequestBody SavingsJar jar, HttpServletRequest request) {
+        Long userId = authenticatedUserId(request);
+        if (jar.getName() == null || jar.getName().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập tên hũ.");
+        }
+        if (jar.getTargetAmount() == null || !Double.isFinite(jar.getTargetAmount()) || jar.getTargetAmount() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mục tiêu tích lũy phải lớn hơn 0.");
+        }
+        int percentage = jar.getAllocationPercentage() == null ? 0 : jar.getAllocationPercentage();
+        if (percentage < 0 || percentage > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tỷ lệ tự động trích phải từ 0 đến 100%.");
+        }
+        int usedPercentage = jarRepository.findByUserId(userId).stream()
+                .mapToInt(existing -> existing.getAllocationPercentage() == null ? 0 : existing.getAllocationPercentage())
+                .sum();
+        if (usedPercentage + percentage > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Tổng tỷ lệ tự động trích của các hũ không được vượt 100% (còn lại "
+                            + Math.max(0, 100 - usedPercentage) + "%).");
+        }
+
         jar.setId(null);
-        jar.setUserId(authenticatedUserId(request));
+        jar.setUserId(userId);
+        jar.setName(jar.getName().trim());
+        jar.setAllocationPercentage(percentage);
         jar.setCurrentAmount(jar.getCurrentAmount() == null ? 0.0 : jar.getCurrentAmount());
         return jarRepository.save(jar);
     }
 
+    @Transactional
     @PostMapping("/jars/{id}/move")
     public SavingsJar moveJar(@PathVariable Long id, @RequestBody Map<String, Double> body, HttpServletRequest request) {
         Long userId = authenticatedUserId(request);
@@ -106,7 +130,15 @@ public class FinanceController {
     public MonthlyIncome setMonthlyIncome(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Long userId = authenticatedUserId(request);
         String month = body.containsKey("month") ? String.valueOf(body.get("month")) : YearMonth.now(clock).toString();
-        double amount = Double.parseDouble(String.valueOf(body.getOrDefault("amount", 0)));
+        double amount;
+        try {
+            amount = Double.parseDouble(String.valueOf(body.getOrDefault("amount", 0)));
+        } catch (NumberFormatException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số tiền không hợp lệ.");
+        }
+        if (!Double.isFinite(amount) || amount < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thu nhập khả dụng không được âm.");
+        }
         MonthlyIncome income = incomeRepository.findByUserIdAndMonth(userId, month).orElseGet(MonthlyIncome::new);
         income.setUserId(userId);
         income.setMonth(month);

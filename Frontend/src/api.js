@@ -124,6 +124,15 @@ const saveDb = (db) => {
 
 const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 80))
 
+const normalizeJar = (jar) => ({
+  id: jar.id,
+  name: jar.name,
+  target_amount: Number(jar.targetAmount ?? jar.target_amount ?? 0),
+  current_amount: Number(jar.currentAmount ?? jar.current_amount ?? 0),
+  allocation_percentage: Number(jar.allocationPercentage ?? jar.allocation_percentage ?? 0),
+  deadline: jar.deadline || ''
+})
+
 export const getCategories = () => apiFetch('/categories')
 
 export const addCategory = (category) => apiFetch('/categories', {
@@ -291,14 +300,7 @@ export const getDashboard = async () => {
           netSavings: monthlyIncomeAmount - (structuredYears[0]?.totalYear || 0)
         },
         budgets: normalizedBudgets,
-        jars: jars.map((jar) => ({
-          id: jar.id,
-          name: jar.name,
-          target_amount: jar.targetAmount,
-          current_amount: jar.currentAmount,
-          allocation_percentage: jar.allocationPercentage,
-          deadline: jar.deadline
-        })),
+        jars: jars.map(normalizeJar),
         spendingToday,
         structuredYears
       }
@@ -362,7 +364,10 @@ export const addBudget = (budget) => apiFetch('/finance/budgets', {
   })
 })
 
-export const getJars = () => apiFetch('/finance/jars')
+export const getJars = async () => {
+  const jars = await apiFetch('/finance/jars')
+  return (jars || []).map(normalizeJar)
+}
 
 export const createJar = (jar) => apiFetch('/finance/jars', {
   method: 'POST',
