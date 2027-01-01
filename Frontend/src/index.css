@@ -282,12 +282,44 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   50% { transform: translate3d(0, -7px, 0) rotate(2deg); }
 }
 
+@keyframes float3dSlow {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(2deg); }
+  50% { transform: translate3d(0, -9px, 0) rotate(-2.5deg); }
+}
+
 html:not([data-ui-3d="false"]) .animate-jarWave {
   animation: jarWave 5.5s ease-in-out infinite;
 }
 
 html:not([data-ui-3d="false"]) .animate-float3d {
   animation: float3d 5s ease-in-out infinite;
+}
+
+html:not([data-ui-3d="false"]) .animate-float3dSlow {
+  animation: float3dSlow 6.4s ease-in-out infinite;
+}
+
+/* Sân khấu 3D đa lớp (AuthPage Showcase) */
+.auth-stage-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+html:not([data-ui-3d="false"]) .auth-depth-back {
+  transform: translateZ(14px);
+}
+
+html:not([data-ui-3d="false"]) .auth-depth-mid {
+  transform: translateZ(38px);
+}
+
+html:not([data-ui-3d="false"]) .auth-depth-front {
+  transform: translateZ(62px);
+}
+
+html:not([data-ui-3d="false"]) .auth-depth-top {
+  transform: translateZ(78px);
 }
 
 /* Thẻ nổi 3D: viền vát sáng trên, gờ đáy nhẹ và bóng đổ đa lớp */
@@ -488,7 +520,8 @@ html.dark:not([data-ui-3d="false"]) textarea {
   .animate-pageIn,
   .animate-modalPop,
   .animate-jarWave,
-  .animate-float3d {
+  .animate-float3d,
+  .animate-float3dSlow {
     animation: none !important;
   }
 
