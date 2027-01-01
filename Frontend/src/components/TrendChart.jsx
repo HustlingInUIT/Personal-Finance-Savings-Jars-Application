@@ -98,7 +98,7 @@ export default function TrendChart({ transactions = [], todayStr, months = 6 }) 
                           <>
                             <span className="mb-0.5 truncate text-center text-[10px] font-bold text-sage">{compact(bucket.income)}</span>
                             <div
-                              className="w-full rounded-t-md bg-sage transition-all duration-300"
+                              className="chart-bar-3d w-full rounded-t-md bg-sage transition-all duration-300"
                               style={{ height: `${Math.max((bucket.income / max) * 84, 3)}%` }}
                             />
                           </>
@@ -114,7 +114,7 @@ export default function TrendChart({ transactions = [], todayStr, months = 6 }) 
                           <>
                             <span className="mb-0.5 truncate text-center text-[10px] font-bold text-alert">{compact(bucket.expense)}</span>
                             <div
-                              className="w-full rounded-t-md bg-alert transition-all duration-300"
+                              className="chart-bar-3d w-full rounded-t-md bg-alert transition-all duration-300"
                               style={{ height: `${Math.max((bucket.expense / max) * 84, 3)}%` }}
                             />
                           </>

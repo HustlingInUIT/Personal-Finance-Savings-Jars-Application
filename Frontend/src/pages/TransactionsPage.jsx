@@ -73,7 +73,7 @@ function TransactionPanel({
       {/* Header bảng */}
       <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-mist/40 dark:bg-gray-800/40">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isIncome ? 'bg-sage/15 text-sage' : 'bg-alert/12 text-alert'}`}>
+          <span className={`icon-tile-3d flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isIncome ? 'bg-sage/15 text-sage' : 'bg-alert/12 text-alert'}`}>
             <Icon className="h-4 w-4" strokeWidth={2.3} />
           </span>
           <h3 className="font-extrabold text-sm sm:text-base text-ink truncate">{title}</h3>
@@ -537,7 +537,7 @@ export default function TransactionsPage() {
                 <div className="text-[11px] font-bold uppercase text-gray-400">Tổng thu</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-sage tabular-nums">+{vnd(totalIncome)}</div>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sage/12 text-sage">
+              <span className="icon-tile-3d flex h-10 w-10 items-center justify-center rounded-xl bg-sage/12 text-sage">
                 <TrendingUp className="h-5 w-5" strokeWidth={2.2} />
               </span>
             </Card>
@@ -546,7 +546,7 @@ export default function TransactionsPage() {
                 <div className="text-[11px] font-bold uppercase text-gray-400">Tổng chi</div>
                 <div className="mt-1 text-base sm:text-lg font-extrabold text-alert tabular-nums">-{vnd(totalExpense)}</div>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-alert/12 text-alert">
+              <span className="icon-tile-3d flex h-10 w-10 items-center justify-center rounded-xl bg-alert/12 text-alert">
                 <TrendingDown className="h-5 w-5" strokeWidth={2.2} />
               </span>
             </Card>
@@ -562,7 +562,7 @@ export default function TransactionsPage() {
                   {vnd(Math.abs(totalIncome - totalExpense))}
                 </div>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-500 dark:text-gray-300">
+              <span className="icon-tile-3d flex h-10 w-10 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-500 dark:text-gray-300">
                 <Scale className="h-5 w-5" strokeWidth={2.1} />
               </span>
             </Card>

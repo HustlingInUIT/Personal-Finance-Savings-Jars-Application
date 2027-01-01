@@ -29,7 +29,7 @@ function KpiCard({ label, Icon, iconBg, value, valueClass = '', children }) {
     <Card hover className="p-4 sm:p-5 flex flex-col justify-between">
       <div className="flex items-start justify-between gap-2">
         <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">{label}</span>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
+        <span className={`icon-tile-3d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
           <Icon className="h-4.5 w-4.5" strokeWidth={2.2} />
         </span>
       </div>

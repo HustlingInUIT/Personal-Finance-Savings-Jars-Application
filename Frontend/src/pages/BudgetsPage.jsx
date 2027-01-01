@@ -289,7 +289,7 @@ export default function BudgetsPage() {
                   {vnd(totalLimit)}
                 </div>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-500 dark:text-gray-300">
+              <span className="icon-tile-3d flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mist dark:bg-gray-800 text-gray-500 dark:text-gray-300">
                 <Target className="h-5 w-5" strokeWidth={2.1} />
               </span>
             </Card>
@@ -300,7 +300,7 @@ export default function BudgetsPage() {
                   {vnd(totalSpent)}
                 </div>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alert/12 text-alert">
+              <span className="icon-tile-3d flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alert/12 text-alert">
                 <TrendingDown className="h-5 w-5" strokeWidth={2.2} />
               </span>
             </Card>
@@ -318,7 +318,7 @@ export default function BudgetsPage() {
                 </div>
               </div>
               <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                className={`icon-tile-3d flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                   alertCount > 0 ? 'bg-amber/15 text-amber' : 'bg-sage/12 text-sage'
                 }`}
               >

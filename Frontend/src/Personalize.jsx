@@ -37,7 +37,8 @@ const defaultPreferences = {
   effect: 'none',
   effectName: '',
   effectSettings: defaultEffectSettings,
-  layoutWidth: 'wide'
+  layoutWidth: 'wide',
+  ui3d: true
 }
 
 function sanitizeEffectSettings(settings = {}) {
@@ -161,7 +162,8 @@ function readPreferences() {
       effect: [...effectOptions.map((option) => option.id), 'custom'].includes(saved.effect) ? saved.effect : 'none',
       effectName: typeof saved.effectName === 'string' ? saved.effectName : '',
       effectSettings: sanitizeEffectSettings(saved.effectSettings),
-      layoutWidth: saved.layoutWidth === 'compact' ? 'compact' : 'wide'
+      layoutWidth: saved.layoutWidth === 'compact' ? 'compact' : 'wide',
+      ui3d: saved.ui3d !== false
     }
   } catch {
     return defaultPreferences
@@ -296,6 +298,7 @@ export function usePersonalization(isDark) {
     root.dataset.personalized = String(isPersonalized)
     root.dataset.effect = preferences.effect
     root.dataset.hasBg = String(Boolean(preferences.background))
+    root.dataset.ui3d = String(preferences.ui3d !== false)
     root.style.setProperty('--color-sage', preferences.color)
     root.style.setProperty('--theme-accent', preferences.color)
     root.style.setProperty('--theme-accent-contrast', getAccentContrast(preferences.color))
@@ -513,6 +516,36 @@ export function PersonalizePanel({ state }) {
             ✕
           </button>
         </div>
+
+        <fieldset className="mb-5 pb-4 border-b border-gray-100 dark:border-gray-800">
+          <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            Chiều sâu giao diện
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { id: true, label: 'Khối 3D', hint: 'Nổi & Nghiêng' },
+              { id: false, label: 'Phẳng 2D', hint: 'Tối giản' }
+            ].map((option) => {
+              const active = (preferences.ui3d !== false) === option.id
+              return (
+                <button
+                  key={String(option.id)}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPreferences((current) => ({ ...current, ui3d: option.id }))}
+                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'border-sage bg-sage/10 text-ink dark:text-gray-100'
+                      : 'border-gray-200 dark:border-gray-700 hover:bg-mist dark:hover:bg-gray-800'
+                  }`}
+                >
+                  <span>{option.label}</span>
+                  <span className="text-[10px] text-gray-400">{option.hint}</span>
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
 
         <fieldset className="mb-5 pb-4 border-b border-gray-100 dark:border-gray-800">
           <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">

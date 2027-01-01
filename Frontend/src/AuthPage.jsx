@@ -132,7 +132,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
 
   return (
     <div className="min-h-screen bg-mist dark:bg-gray-950 text-ink dark:text-gray-100 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-5xl grid lg:grid-cols-[1.05fr_1fr] overflow-hidden rounded-3xl border border-gray-200/70 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl animate-modalPop">
+      <div className="card-3d w-full max-w-5xl grid lg:grid-cols-[1.05fr_1fr] overflow-hidden rounded-3xl border border-gray-200/70 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl animate-modalPop">
         {/* Cột trái: Panel thương hiệu & điểm nổi bật (Desktop) */}
         <section className="hidden lg:flex flex-col justify-between p-10 text-white relative overflow-hidden bg-sage">
           <div
@@ -144,13 +144,24 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
             className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-black/15 blur-2xl"
           />
 
-          <div className="relative flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-              <Wallet className="h-6 w-6 text-white" strokeWidth={2.2} />
-            </span>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight leading-none">FinTrack</h1>
-              <p className="text-xs text-white/80 mt-1">Quản lý tài chính cá nhân</p>
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="icon-tile-3d flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
+                <Wallet className="h-6 w-6 text-white" strokeWidth={2.2} />
+              </span>
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight leading-none">FinTrack</h1>
+                <p className="text-xs text-white/80 mt-1">Quản lý tài chính cá nhân</p>
+              </div>
+            </div>
+
+            {/* Thẻ kính 3D lơ lửng trang trí */}
+            <div
+              aria-hidden="true"
+              className="animate-float3d rounded-2xl border border-white/30 bg-white/15 px-3.5 py-2 backdrop-blur-md shadow-xl text-right"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider text-white/75">Hũ mục tiêu</div>
+              <div className="text-sm font-extrabold text-white tabular-nums">+85% hoàn thành</div>
             </div>
           </div>
 
@@ -167,7 +178,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
             <div className="space-y-4 pt-2">
               {highlights.map(({ Icon, title, desc }) => (
                 <div key={title} className="flex items-start gap-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm">
+                  <span className="icon-tile-3d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm">
                     <Icon className="h-4.5 w-4.5 text-white" strokeWidth={2.1} />
                   </span>
                   <div>

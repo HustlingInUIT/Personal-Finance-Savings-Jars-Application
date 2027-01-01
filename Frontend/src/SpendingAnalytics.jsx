@@ -51,7 +51,7 @@ function SpendingDonut({ categories, total, activeKey, onHover }) {
   return (
     <div className="flex flex-col items-center justify-center">
       <div className="relative h-48 w-48 shrink-0">
-        <svg viewBox="0 0 160 160" className="h-full w-full overflow-visible" role="img" aria-label="Biểu đồ cơ cấu chi tiêu">
+        <svg viewBox="0 0 160 160" className="donut-3d h-full w-full overflow-visible" role="img" aria-label="Biểu đồ cơ cấu chi tiêu">
           <circle
             cx="80"
             cy="80"
@@ -170,7 +170,7 @@ export default function SpendingAnalytics() {
   }))
 
   return (
-    <div className="bg-white dark:bg-gray-900 text-ink dark:text-gray-100 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 transition-colors">
+    <div className="card-3d bg-white dark:bg-gray-900 text-ink dark:text-gray-100 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 transition-colors">
       {/* Header & bộ lọc kỳ */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>

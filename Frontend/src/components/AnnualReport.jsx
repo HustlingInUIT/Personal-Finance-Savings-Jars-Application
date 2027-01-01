@@ -74,7 +74,7 @@ export default function AnnualReport({ transactions = [], todayStr = '' }) {
     <Card className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage/12 text-sage">
+          <span className="icon-tile-3d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage/12 text-sage">
             <CalendarRange className="h-4.5 w-4.5" strokeWidth={2.2} />
           </span>
           <div>
@@ -137,7 +137,7 @@ export default function AnnualReport({ transactions = [], todayStr = '' }) {
       {/* Điểm nổi bật năm */}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex items-center gap-3 rounded-xl border border-gray-100 dark:border-gray-800 px-4 py-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-alert/12 text-alert">
+          <span className="icon-tile-3d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-alert/12 text-alert">
             <Flame className="h-4.5 w-4.5" />
           </span>
           <div className="min-w-0">
@@ -151,7 +151,7 @@ export default function AnnualReport({ transactions = [], todayStr = '' }) {
         </div>
 
         <div className="flex items-center gap-3 rounded-xl border border-gray-100 dark:border-gray-800 px-4 py-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage/12 text-sage">
+          <span className="icon-tile-3d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage/12 text-sage">
             <Award className="h-4.5 w-4.5" />
           </span>
           <div className="min-w-0">
@@ -179,11 +179,11 @@ export default function AnnualReport({ transactions = [], todayStr = '' }) {
               >
                 <div className="flex items-end justify-center gap-0.5 sm:gap-1 w-full h-20">
                   <div
-                    className="w-1.5 sm:w-2.5 rounded-t bg-sage/85 transition-all duration-300"
+                    className="chart-bar-3d w-1.5 sm:w-2.5 rounded-t bg-sage/85 transition-all duration-300"
                     style={{ height: `${incPct}%` }}
                   />
                   <div
-                    className="w-1.5 sm:w-2.5 rounded-t bg-alert/80 transition-all duration-300"
+                    className="chart-bar-3d w-1.5 sm:w-2.5 rounded-t bg-alert/80 transition-all duration-300"
                     style={{ height: `${expPct}%` }}
                   />
                 </div>

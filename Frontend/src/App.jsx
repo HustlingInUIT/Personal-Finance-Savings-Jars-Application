@@ -185,9 +185,9 @@ function ContentTopBar() {
   const alertTotal = exceededCount + warningCount
 
   return (
-    <div className="hidden lg:flex items-center justify-between gap-4 mb-5 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-5 py-3 shadow-sm transition-colors">
+    <div className="card-3d hidden lg:flex items-center justify-between gap-4 mb-5 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-5 py-3 shadow-sm transition-colors">
       <div className="flex items-center gap-3 min-w-0">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage/12 text-sage">
+        <span className="icon-tile-3d flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage/12 text-sage">
           <ActiveIcon className="h-5 w-5" strokeWidth={2.2} />
         </span>
         <div className="min-w-0">
@@ -500,9 +500,9 @@ export default function App() {
       <div className="relative z-10 min-h-screen">
         {/* ===== Sidebar trái (màn hình lớn) ===== */}
         <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-72 xl:w-80 p-4">
-          <div className="flex h-full flex-col rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-sm transition-colors">
+          <div className="card-3d flex h-full flex-col rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-sm transition-colors">
             <Link to="/" className="flex items-center gap-3 px-2 py-1.5 group">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sage text-white shadow-sm transition-transform group-hover:scale-105">
+              <span className="icon-tile-3d flex h-10 w-10 items-center justify-center rounded-xl bg-sage text-white shadow-sm transition-transform group-hover:scale-105">
                 <Wallet className="h-5 w-5" strokeWidth={2.2} />
               </span>
               <span>

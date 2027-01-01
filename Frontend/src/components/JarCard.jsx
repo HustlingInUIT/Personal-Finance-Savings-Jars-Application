@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownToLine, ArrowUpFromLine, CalendarClock, History, PartyPopper, Pencil, Sparkles, Trash2, Zap } from 'lucide-react'
@@ -246,6 +246,156 @@ function JarHistoryModal({ jar, onClose }) {
   )
 }
 
+function GlassJar3D({ pct = 0, isCompleted = false }) {
+  const uid = useId().replace(/:/g, '')
+  const clamped = Math.min(Math.max(Number(pct) || 0, 0), 100)
+  // Thân bình từ y=24 (đầy 100%) đến y=90 (0%)
+  const liquidTop = 90 - (clamped / 100) * 64
+  const fillAccent = isCompleted ? 'var(--color-amber)' : 'var(--color-sage)'
+
+  return (
+    <div
+      aria-hidden="true"
+      className="relative w-16 h-22 shrink-0 select-none flex items-center justify-center"
+    >
+      <svg viewBox="0 0 80 104" className="w-full h-full overflow-visible">
+        <defs>
+          <clipPath id={`jar-clip-${uid}`}>
+            <path d="M21 25 C15 27, 13 34, 13 43 L13 78 C13 87, 19 92, 29 92 L51 92 C61 92, 67 87, 67 78 L67 43 C67 34, 65 27, 59 25 Z" />
+          </clipPath>
+          <linearGradient id={`jar-lid-${uid}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#b7791f" />
+            <stop offset="35%" stopColor="#f6ad55" />
+            <stop offset="70%" stopColor="#d69e2e" />
+            <stop offset="100%" stopColor="#975a16" />
+          </linearGradient>
+          <linearGradient id={`jar-glass-${uid}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.42" />
+            <stop offset="45%" stopColor="#ffffff" stopOpacity="0.08" />
+            <stop offset="100%" stopColor="#94a3b8" stopOpacity="0.22" />
+          </linearGradient>
+        </defs>
+
+        {/* Bóng đổ dưới đáy bình */}
+        <ellipse cx="40" cy="97" rx="24" ry="4.2" fill="rgb(15 23 42 / 14%)" />
+
+        {/* Thân bình nền kính sau */}
+        <path
+          d="M21 25 C15 27, 13 34, 13 43 L13 78 C13 87, 19 92, 29 92 L51 92 C61 92, 67 87, 67 78 L67 43 C67 34, 65 27, 59 25 Z"
+          fill={`url(#jar-glass-${uid})`}
+        />
+
+        {/* Mực chất lỏng / tích lũy dâng theo % */}
+        <g clipPath={`url(#jar-clip-${uid})`}>
+          {clamped > 0 && (
+            <g
+              style={{
+                transform: `translateY(${liquidTop}px)`,
+                transition: 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)'
+              }}
+            >
+              {/* Lớp sóng sau */}
+              <g className="animate-jarWave" style={{ opacity: 0.48 }}>
+                <path
+                  d="M -20 0 Q -5 -4, 10 0 T 40 0 T 70 0 T 100 0 T 130 0 L 130 85 L -20 85 Z"
+                  fill={fillAccent}
+                />
+              </g>
+              {/* Lớp chất lỏng chính */}
+              <path
+                d="M -10 2 Q 8 -2.5, 25 2 T 60 2 T 95 2 L 95 85 L -10 85 Z"
+                fill={fillAccent}
+                fillOpacity="0.82"
+              />
+              {/* Mặt thoáng sáng 3D trên đỉnh mực nước */}
+              <ellipse cx="40" cy="2.2" rx="25" ry="3.2" fill="#ffffff" fillOpacity="0.28" />
+            </g>
+          )}
+
+          {/* Đồng xu vàng lấp lánh dưới đáy khi đã có tiền trong hũ */}
+          {clamped > 0 && (
+            <g opacity="0.92">
+              <ellipse cx="31" cy="86.5" rx="7.5" ry="3.3" fill="#f59e0b" stroke="#fde68a" strokeWidth="0.8" />
+              {clamped >= 25 && (
+                <ellipse cx="47" cy="87" rx="7.5" ry="3.2" fill="#d97706" stroke="#fde68a" strokeWidth="0.8" />
+              )}
+              {clamped >= 55 && (
+                <ellipse cx="39" cy="83.2" rx="7.8" ry="3.3" fill="#fbbf24" stroke="#fef3c7" strokeWidth="0.8" />
+              )}
+            </g>
+          )}
+        </g>
+
+        {/* Vệt phản chiếu kính cong 3D mặt trước */}
+        <path
+          d="M20 33 C18 39, 18 72, 20 81"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeOpacity="0.62"
+        />
+        <path
+          d="M25 36 L25 52"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeOpacity="0.4"
+        />
+        <path
+          d="M61 35 C62.5 42, 62.5 70, 60.5 81"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeOpacity="0.28"
+        />
+
+        {/* Viền thủy tinh ngoài */}
+        <path
+          d="M21 25 C15 27, 13 34, 13 43 L13 78 C13 87, 19 92, 29 92 L51 92 C61 92, 67 87, 67 78 L67 43 C67 34, 65 27, 59 25 Z"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.18"
+          strokeWidth="1.6"
+        />
+
+        {/* Cổ bình kính */}
+        <rect
+          x="20"
+          y="18"
+          width="40"
+          height="6.5"
+          rx="3"
+          fill="#ffffff"
+          fillOpacity="0.45"
+          stroke="currentColor"
+          strokeOpacity="0.2"
+          strokeWidth="1.2"
+        />
+
+        {/* Nắp gỗ / kim loại 3D */}
+        <rect
+          x="22"
+          y="9.5"
+          width="36"
+          height="9"
+          rx="4"
+          fill={`url(#jar-lid-${uid})`}
+        />
+        <path
+          d="M26 12 H50"
+          stroke="#fef3c7"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeOpacity="0.65"
+        />
+      </svg>
+    </div>
+  )
+}
+
 function getDeadlineInfo(deadline) {
   if (!deadline) return null
   const todayStr = localDateKey()
@@ -356,46 +506,51 @@ export default function JarCard({ j, otherAllocatedPct = 0 }) {
             </div>
           </div>
 
-          <Bar pct={pct} cls="bg-sage" />
+          <div className="flex items-center gap-3.5">
+            <GlassJar3D pct={pct} isCompleted={isCompleted} />
+            <div className="flex-1 min-w-0 space-y-2">
+              <Bar pct={pct} cls={isCompleted ? 'bg-amber' : 'bg-sage'} />
 
-          <div className="text-xs text-gray-500 dark:text-gray-400 space-y-1 tabular-nums">
-            <div className="flex items-center justify-between gap-2">
-              <span>Đã tích lũy: <b className="text-ink">{vnd(currentAmt)}</b></span>
-              <span className="text-gray-400">/ {vnd(targetAmt)}</span>
+              <div className="text-xs text-gray-500 dark:text-gray-400 space-y-1 tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                  <span>Đã tích lũy: <b className="text-ink">{vnd(currentAmt)}</b></span>
+                  <span className="text-gray-400">/ {vnd(targetAmt)}</span>
+                </div>
+                {!isCompleted && remainingAmt > 0 && (
+                  <div className="text-[11px] text-gray-400">
+                    Còn thiếu <b className="text-gray-600 dark:text-gray-300">{vnd(remainingAmt)}</b> để hoàn thành
+                  </div>
+                )}
+                {deadlineInfo && (
+                  <div
+                    className={`flex items-center gap-1 text-[11px] font-medium ${
+                      deadlineInfo.tone === 'alert'
+                        ? 'text-alert'
+                        : deadlineInfo.tone === 'amber'
+                          ? 'text-amber'
+                          : 'text-gray-400'
+                    }`}
+                  >
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                    <span>{deadlineInfo.text}</span>
+                  </div>
+                )}
+                {j.allocation_percentage > 0 && (
+                  <div className="flex items-center gap-1 text-sage font-semibold text-[11px]">
+                    <Zap className="h-3.5 w-3.5 shrink-0" />
+                    <span>Tự động trích {j.allocation_percentage}% khi có thu nhập</span>
+                  </div>
+                )}
+                {monthlySuggestion && (
+                  <div className="flex items-center gap-1 text-amber font-semibold text-[11px]">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Gợi ý: tiết kiệm thêm <b className="tabular-nums">{vnd(monthlySuggestion.perMonth)}/tháng</b> để kịp hạn
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
-            {!isCompleted && remainingAmt > 0 && (
-              <div className="text-[11px] text-gray-400">
-                Còn thiếu <b className="text-gray-600 dark:text-gray-300">{vnd(remainingAmt)}</b> để hoàn thành
-              </div>
-            )}
-            {deadlineInfo && (
-              <div
-                className={`flex items-center gap-1 text-[11px] font-medium ${
-                  deadlineInfo.tone === 'alert'
-                    ? 'text-alert'
-                    : deadlineInfo.tone === 'amber'
-                      ? 'text-amber'
-                      : 'text-gray-400'
-                }`}
-              >
-                <CalendarClock className="h-3.5 w-3.5 shrink-0" />
-                <span>{deadlineInfo.text}</span>
-              </div>
-            )}
-            {j.allocation_percentage > 0 && (
-              <div className="flex items-center gap-1 text-sage font-semibold text-[11px]">
-                <Zap className="h-3.5 w-3.5 shrink-0" />
-                <span>Tự động trích {j.allocation_percentage}% khi có thu nhập</span>
-              </div>
-            )}
-            {monthlySuggestion && (
-              <div className="flex items-center gap-1 text-amber font-semibold text-[11px]">
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Gợi ý: tiết kiệm thêm <b className="tabular-nums">{vnd(monthlySuggestion.perMonth)}/tháng</b> để kịp hạn
-                </span>
-              </div>
-            )}
           </div>
         </div>
 
